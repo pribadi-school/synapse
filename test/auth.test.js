@@ -100,3 +100,16 @@ test('single sign-on: full OpenID Connect round trip', async () => {
   assert.equal((await swap({ code: late })).status, 400); assert.equal((await c('GET', '/api/state')).status, 401);
 });
 test('only administrators reach administration', async () => { const c = await s.as('head'); assert.equal((await c('GET', '/api/admin')).status, 403); assert.equal((await c('POST', '/api/admin/apps/ease/key', { redirect_uri: 'https://x.test' })).status, 403); });
+test('production sends plain http to https and never offers sample sign-in', async () => {
+  const http = require('node:http'), { createApp } = require('../src/app');
+  const app = createApp({ ...s.config, production: true, devLogin: false, baseUrl: 'https://synapse.example' }, s.pool), server = http.createServer(app);
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const get = (path, proto, method = 'GET') => fetch(`http://127.0.0.1:${server.address().port}${path}`, { method, redirect: 'manual', headers: proto ? { 'x-forwarded-proto': proto } : {} });
+  try {
+    const r = await get('/login?next=%2Fgo%2Fease', 'http');
+    assert.equal(r.status, 301); assert.equal(r.headers.get('location'), 'https://synapse.example/login?next=%2Fgo%2Fease');
+    assert.equal((await get('//evil.example/x', 'http')).headers.get('location'), 'https://synapse.example/');
+    assert.equal((await get('/login', 'https')).status, 200); assert.equal((await get('/login')).status, 200);
+    assert.equal((await get('/auth/dev', 'https', 'POST')).status, 404);
+  } finally { server.closeAllConnections(); server.close(); }
+});

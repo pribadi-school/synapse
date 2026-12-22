@@ -21,6 +21,8 @@ function createApp(config, pool) {
   app.use((req, res, next) => {
     res.set({ 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Cross-Origin-Opener-Policy': 'same-origin' });
     if (config.production) res.set('Strict-Transport-Security', 'max-age=31536000');
+    // Only when the web server says the visit was plain http, so a missing header can never cause a redirect loop.
+    if (config.production && req.get('x-forwarded-proto') === 'http' && ['GET', 'HEAD'].includes(req.method)) return res.redirect(301, new URL(localPath(req.originalUrl, config.baseUrl), config.baseUrl).href);
     next();
   });
   const pub = path.join(config.root, 'public');
