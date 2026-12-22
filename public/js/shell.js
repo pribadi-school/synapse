@@ -1,0 +1,89 @@
+/* Navigation, theme, and patching new HTML into the page without breaking transitions. */
+/* ---------- shell ---------- */
+const NAV=[['Workspace',[['overview','Overview','house'],['apps','My Apps','squares-four'],['planner','Smart Planner','clock-countdown'],['tasks','My Tasks','check-circle'],['inbox','Inbox','tray'],['calendar','Calendar','calendar-blank'],['gmail','Gmail','envelope-simple'],['drive','Drive','folder-open'],['projects','My Projects','folder']]],['Personal growth',[['targets','Weekly Targets','target'],['reading','Reading Room','books'],['habits','Habits & Wellness','heartbeat'],['breathe','Breathing','wind'],['journal','Journal & Notes','notebook'],['resources','My Resources','bookmarks'],['garden','Personal Garden','plant']]],['Global',[['assistant','Synapse Assistant','sparkle'],['capture','Quick Capture','lightning'],['notifications','Notifications','bell'],['settings','Settings & Appearance','gear']]]];
+const MNAV=[['Management',[['m_overview','Management Overview','squares-four'],['m_org','Organization','tree-structure'],['m_team','Team Members','users'],['m_tasks','Task Management','list-checks'],['m_delegation','Delegation','paper-plane-tilt'],['m_workload','Workload Insights','chart-bar'],['m_projects','School Projects','folders'],['m_targets','Target Management','target'],['m_reports','Reports','file-text'],['m_config','Organization Configuration','sliders']]],['Global',NAV[2][1]]];
+const ANAV=[['Administration',[['a_people','People','user-gear'],['a_apps','Apps & Sign-in','key'],['m_config','Organization','tree-structure']]]];
+const navFor=()=>{const mg=UI.ws==='management';return[...(mg?MNAV.map(([g,i])=>[g,i.filter(x=>x[0]!=='m_config'||S.perms.configure)]):NAV),...(S.me.admin?[[ANAV[0][0],ANAV[0][1].filter(x=>!(mg&&x[0]==='m_config'))]]:[])]};
+const LAND={morning:[['#4d57bb','#b9bdf0','#e08a74','#ffffff'],['#b3b9ff','#565c9c','#ffb39c','#1c1f45']],noon:[['#1f5f9f','#a9d0ee','#3f8a55','#ffffff'],['#93c9f8','#3d6a92','#8fd6a0','#112640']],dusk:[['#9c3f62','#f0bfae','#d9774f','#fff6f0'],['#ffb091','#8a5f86','#ffd08a','#2a1d42']],night:[['#4448a8','#bcc0f0','#4a7fd0','#ffffff'],['#adb4ff','#4e549a','#8cc0ff','#141838']]};
+const tone=()=>{const m=prefs().mode;return m==='auto'?(['night','dusk'].includes(shownPeriod())?'dark':'light'):m};
+function colors(){const p=prefs();if(p.custom)return p.custom;const d=tone()==='dark';if(p.palette==='Landscape')return LAND[shownPeriod()][d?1:0];const x=PALETTES[p.palette];return[x[0],x[1],x[2],d?x[4]:x[3]]}
+const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+function theme(){
+ const p=prefs(),r=document.documentElement,[a,b,c,bg]=colors(),look=tone(),dark=look==='dark';
+ r.dataset.look=look;r.dataset.motion=p.motion;r.dataset.sky=['night','dusk'].includes(shownPeriod())?'dark':'light';
+ /* a custom tint is pushed light or dark so text on the glass stays readable */
+ const tint=p.custom?(dark?`color-mix(in srgb,${bg} 16%,#141630)`:lum(bg)<.6?`color-mix(in srgb,${bg} 16%,#fff)`:bg):bg;
+ const primary=p.custom&&dark&&lum(a)<.2?`color-mix(in srgb,${a} 55%,#fff)`:a;
+ Object.entries({'--primary':primary,'--secondary':b,'--accent':c,'--tint':tint,'--on-primary':lum(a)>.3||primary!==a?'#1d1c30':'#fff'}).forEach(([k,v])=>r.style.setProperty(k,v));
+}
+function shell(){
+ const p=prefs(),mg=UI.ws==='management';
+ const unread=S.notifs.filter(n=>!n.read).length,newd=myTasks().filter(t=>t.status==='assigned').length;
+ return`<div class="app ${p.mini?'mini':''} ${UI.open?'open':''}">
+ <nav class="side" aria-label="Main"><div class="brand"><span class="mark"><img src="/img/emblem.png" alt=""></span><span class="lbl"><b>Pribadi Synapse</b><br><span class="small muted">Pribadi Depok School</span></span></div>
+ ${canManage()?`<div class="switch ${mg?'mgmt':''}"><span></span><button class="${mg?'':'on'}" data-act="ws" data-id="personal">Personal</button><button class="${mg?'on':''}" data-act="ws" data-id="management">Management</button></div>`:''}
+ <div class="nav">${navFor().map(([g,items])=>`<p>${g}</p>${items.map(([id,l,i])=>`<button class="${UI.view===id?'on':''}" data-act="nav" data-id="${id}" title="${l}" data-key="${id}">${ic(i,UI.view===id)}<span class="lbl">${l}</span>${id==='inbox'&&newd?`<span class="n">${newd}</span>`:''}</button>`).join('')}`).join('')}</div></nav>
+ <div class="main"><header class="top"><button class="ib" data-act="mini" aria-label="Collapse sidebar">${ic('sidebar-simple')}</button>
+ <button class="capbtn" data-act="nav" data-id="capture">${ic('lightning')}<span class="cap-l">Capture a task, meeting or reminder…</span></button><span class="grow"></span>
+ <button class="ib" data-act="nav" data-id="notifications" aria-label="Notifications">${ic('bell')}${unread?'<span class="dot"></span>':''}</button>
+ <button class="who row" data-act="nav" data-id="settings" aria-label="Account and settings">${avatar(S.me.id,24)}<span class="lbl">${esc(first(me()))}</span></button></header>
+ <main class="scroll" id="scroll"><div class="page" data-key="${UI.view}">${(V[UI.view]||V.overview)()}</div></main></div></div>`;
+}
+
+/* ---------- DOM patching keeps transitions alive ---------- */
+function morph(a,b){
+ if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||a.dataset?.key!==b.dataset?.key){a.replaceWith(b);return b}
+ if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return a}
+ if(a.nodeType!==1||(b.dataset.own&&a.dataset.own===b.dataset.own))return a;
+ const was=a.getAttribute('value'),wasV=a.dataset.v,wasT=a.nodeName==='TEXTAREA'?a.defaultValue:null;
+ [...a.attributes].forEach(x=>{if(!b.hasAttribute(x.name))a.removeAttribute(x.name)});
+ [...b.attributes].forEach(x=>{if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value)});
+ if(a.nodeName==='TEXTAREA'){if(wasT!==b.defaultValue)a.value=a.defaultValue=b.defaultValue;return a}
+ const ak=[...a.childNodes],bk=[...b.childNodes];
+ bk.forEach((n,i)=>{const k=n.dataset?.key;let cur=a.childNodes[i];
+  if(k&&cur&&cur.dataset?.key!==k){const f=[...a.children].find(c=>c.dataset.key===k);if(f){a.insertBefore(f,cur);cur=f}}
+  if(!cur)a.appendChild(n);else morph(cur,n)});
+ while(a.childNodes.length>bk.length)a.lastChild.remove();
+ if(a.nodeName==='INPUT'&&was!==a.getAttribute('value'))a.value=a.getAttribute('value')??'';
+ if(a.nodeName==='SELECT'&&(wasV!==a.dataset.v))a.value=a.dataset.v;
+ return a;
+}
+const patch=(el,html)=>{const n=el.cloneNode(false);n.innerHTML=html;morph(el,n)};
+let lastPage='';
+function render(){
+ theme();if(!V[UI.view]||(UI.view==='m_config'?!S.perms.configure:UI.view.startsWith('m_')?!canManage():UI.view.startsWith('a_')&&!S.me.admin)){UI.view='overview';UI.ws='personal'}
+ const page=UI.view,changed=page!==lastPage;
+ updateSky();patch($('#root'),shell());patch($('#dock'),dock());patch($('#layer'),drawer()+modal());
+ if(changed){if(lastPage&&location.hash.slice(1)!==(page==='overview'?'':page))history.pushState(null,'',page==='overview'?'/':'#'+page);lastPage=page;$('#scroll').scrollTop=0;document.title=(NAV.concat(MNAV,ANAV).flatMap(g=>g[1]).find(x=>x[0]===page)?.[1]||'Synapse')+' | Pribadi Synapse'}
+ need();
+ motion();
+ const chat=$('#ovchat');if(chat)chat.scrollTop=chat.scrollHeight;
+ if(UI.pop){celebrate(UI.pop);UI.pop=null}
+}
+/* cards reveal as they scroll into view; charts and numbers grow from zero.
+   Web Animations leave the DOM attributes alone, so re-rendering never fights them. */
+const EASE='cubic-bezier(.22,1,.36,1)',seen=new WeakSet(),shown=new WeakMap();
+const still=()=>prefs().motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+const parts=el=>{const m=el.textContent.match(/^([\d.]+)(.*)$/);return m?[+m[1],m[2]]:null};
+function tween(el,from,to,suf,delay=0){
+ const dec=String(to).includes('.')?1:0;let last,t0;
+ const put=v=>last=el.textContent=v.toFixed(dec)+suf;put(from);
+ requestAnimationFrame(function f(now){if(el.textContent!==last||!el.isConnected)return;t0??=now+delay;const k=Math.max(0,Math.min(1,(now-t0)/1200));put(from+(to-from)*(1-(1-k)**3));if(k<1)requestAnimationFrame(f)});
+}
+function reveal(el,delay){
+ const o={duration:750,delay,easing:EASE,fill:'backwards'},g={...o,duration:1200,delay:delay+150};
+ el.animate([{opacity:0,transform:'translateY(28px) scale(.98)'},{opacity:1,transform:'none'}],o);
+ el.querySelectorAll('.bar i').forEach(i=>i.animate([{width:'0%'},{width:i.style.width}],g));
+ el.querySelectorAll('.col-bar').forEach(i=>i.animate([{transform:'scaleY(0)'},{transform:'scaleY(1)'}],g));
+ el.querySelectorAll('.ring .v').forEach(i=>i.animate([{strokeDashoffset:213.6},{strokeDashoffset:i.style.strokeDashoffset}],g));
+ el.querySelectorAll('.water').forEach(i=>i.animate([{transform:'translateY(108px)'},{transform:i.style.transform}],{...g,duration:1600}));
+ el.querySelectorAll('.num').forEach(n=>{const p=parts(n);if(p)tween(n,0,p[0],p[1],delay+150)});
+}
+let io,firstPaint=true;
+function motion(){
+ io??=new IntersectionObserver(es=>{es.filter(e=>e.isIntersecting).forEach((e,i)=>{io.unobserve(e.target);if(!still())reveal(e.target,(firstPaint?1100:0)+Math.min(i,8)*70)});firstPaint=false},{root:$('#scroll'),threshold:.08});
+ document.querySelectorAll('.num').forEach(n=>{const p=parts(n);if(!p)return;const was=shown.get(n);shown.set(n,p[0]);if(was!==undefined&&was!==p[0]&&!still())tween(n,was,p[0],p[1])});
+ document.querySelectorAll('.page .card,.page .hero').forEach(el=>{if(!seen.has(el)){seen.add(el);io.observe(el)}});
+}
+function toast(msg){const d=document.createElement('div');d.className='toast';d.textContent=msg;$('#toasts').append(d);setTimeout(()=>d.classList.add('out'),2800);setTimeout(()=>d.remove(),3300)}
+

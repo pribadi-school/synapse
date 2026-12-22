@@ -1,0 +1,239 @@
+/* What happens when something is pressed, typed or submitted. Changes go to the server; its answer updates S. */
+const task=id=>S.tasks.find(t=>t.id===(id||UI.drawer));
+/* free blocks on school days, 07:30 to 16:30 */
+function slots(t){
+ const out=[],len=Math.max(30,Math.min(120,Math.ceil((t.hours*60*(1-t.progress/100)||30)/30)*30)),hm=m=>two(Math.floor(m/60))+':'+two(m%60),n=nowParts(),all=events();
+ for(let i=0;i<10&&out.length<3;i++){const d=addDays(today(),i);if(dow(d)%6===0)continue;
+  const busy=all.filter(e=>e.date===d&&!e.allDay).map(e=>[mins(e.start),mins(e.end)]);
+  for(let s=i?450:Math.max(450,Math.ceil((n.h*60+n.m)/30)*30);s+len<=990;s+=30){if(!busy.some(([a,b])=>s<b&&s+len>a)){out.push({date:d,start:hm(s),end:hm(s+len),late:d>t.due});break}}}
+ return out;
+}
+function parse(text){
+ const days=['sunday|minggu|ahad','monday|senin','tuesday|selasa','wednesday|rabu','thursday|kamis','friday|jumat|jum’at',"saturday|sabtu"];
+ return text.split(/,|;|\n|\.(?=\s|$)|\s+(?:and then|lalu|kemudian)\s+/i).map(s=>s.trim()).filter(s=>s.length>2).map(raw=>{
+  const l=raw.toLowerCase();let date=today(),time='';
+  if(/\b(tomorrow|besok)\b/.test(l))date=addDays(today(),1);
+  if(/\blusa\b/.test(l))date=addDays(today(),2);
+  days.forEach((re,i)=>{if(new RegExp(`\\b(${re})\\b`).test(l))date=addDays(today(),((i-dow(today())+7)%7)||7)});
+  const m=l.match(/(?:\bat|\bjam|\bpukul)\s*(\d{1,2})(?:[.:](\d{2}))?\s*(am|pm|pagi|siang|sore|malam)?/)||l.match(/\b(\d{1,2})(?:[.:](\d{2}))?\s*(am|pm)\b/);
+  if(m){let h=+m[1];if(/pm|sore|malam/.test(m[3])&&h<12)h+=12;if(m[3]==='siang'&&h<6)h+=12;if(h<24)time=String(h).padStart(2,'0')+':'+(m[2]||'00')}
+  else if(/tonight|malam ini/.test(l))time='20:00';
+  const type=/remind|ingatkan|pengingat/.test(l)?'Reminder':/meeting|rapat|appointment|class\b|pertemuan/.test(l)?'Event':/(read|baca|membaca).*(page|halaman|book|buku)/.test(l)?'Reading':/every ?day|daily|setiap hari|tiap hari/.test(l)?'Habit':/^(note|catatan)\b/.test(l)?'Note':'Task';
+  let title=raw.replace(/\b(remind me to|ingatkan saya untuk|ingatkan|note:?|catatan:?)\s*/i,'').replace(/\b(on |next |hari )?(tomorrow|today|tonight|besok|lusa|hari ini|malam ini|monday|tuesday|wednesday|thursday|friday|saturday|sunday|senin|selasa|rabu|kamis|jumat|sabtu|minggu|ahad)( depan)?\b/ig,'').replace(/(\bat|\bjam|\bpukul)\s*\d{1,2}([.:]\d{2})?\s*(am|pm|pagi|siang|sore|malam)?/i,'').replace(/\s+/g,' ').trim();
+  return{type,title:title.charAt(0).toUpperCase()+title.slice(1),date,time};
+ });
+}
+function answer(q){
+ const l=q.toLowerCase(),open=myTasks().filter(t=>t.status!=='completed').sort((a,b)=>a.due>b.due?1:-1),list=a=>a.map(t=>`• ${t.title} (${fmt(t.due)})`).join('\n');
+ if(/division|support/.test(l)&&canManage()){const x=team().map(u=>[u,load(u.id)]).filter(x=>x[1].v>=70);return x.length?'These people may need support:\n'+x.map(([u,v])=>`• ${u.name}: ${v.n} active tasks`).join('\n'):'Everyone in your scope has some capacity.'}
+ if(/approv|review/.test(l)&&canManage()){const x=mgmtTasks().filter(t=>t.status==='in_review');return x.length?'Awaiting review:\n'+list(x):'Nothing is waiting for review.'}
+ if(/mail/.test(l))return !linked('gmail')?'Connect Gmail in Settings and I can list your unread mail.':!S.emails?'Your mail is still loading. Ask again in a moment.':!S.emails.some(m=>m.unread)?'No unread mail.':'Unread mail:\n'+S.emails.filter(m=>m.unread).map(m=>`• ${m.from}: ${m.subject}`).join('\n');
+ if(/deadline|remind|due/.test(l))return open.length?'Upcoming deadlines:\n'+list(open.slice(0,4)):'No open deadlines.';
+ if(/focus|today|week|organi|time/.test(l))return open.length?`Start with “${open[0].title}”. Then:\n${list(open.slice(1,3))}\nOpen it and choose Find time to work to block your calendar.`:'Your list is clear. A good day for reading.';
+ return'I can help with today’s focus, unread mail, deadlines'+(canManage()?', team support and reviews.':' and planning your week.');
+}
+const confirmBox=(title,text,yes,fn)=>UI.modal={type:'confirm',title,text,yes,fn};
+const themed=()=>{const r=document.documentElement;r.classList.add('theming');setTimeout(()=>r.classList.remove('theming'),600)};
+const step=(id,s,msg)=>sync('POST',`/tasks/${id}/step`,{step:s}).then(()=>toast(msg));
+const finish=t=>step(t.id,'finish',t.review&&t.creator!==S.me.id?'Submitted for review':'Task completed');
+const habit=id=>S.habits.find(h=>h.id===id);
+const unitPatch=b=>sync('PATCH','/units/'+UI.unit,b);
+const adminDo=async(m,p,b)=>{const j=await api(m,'/admin'+p,b);S.admin=j.admin;return j};
+
+/* data that is only fetched when a screen needs it */
+const LOAD={
+ emails:()=>api('GET','/google/mail'),files:()=>api('GET','/google/drive?q='+encodeURIComponent(UI.drive)),gtasks:()=>api('GET','/google/tasks'),admin:()=>api('GET','/admin'),
+ gevents:()=>api('GET','/google/events?around='+UI.month+'-15').then(j=>{const seen=new Map((S.gevents||[]).map(e=>[e.id,e]));const a=addDays(UI.month+'-15',-40),b=addDays(UI.month+'-15',45);for(const[k,e]of seen)if(e.date>=a&&e.date<=b)seen.delete(k);j.gevents.forEach(e=>seen.set(e.id,e));return{gevents:[...seen.values()]}})};
+const loading={};
+async function fetchPart(k){
+ if(loading[k])return;loading[k]=true;S.failed={...S.failed,[k]:null};
+ try{Object.assign(S,await LOAD[k]())}catch(e){S.failed[k]=e.message}finally{loading[k]=false}
+ render();
+}
+function need(){
+ const v=UI.view,want=k=>{if(!S[k]&&!S.failed?.[k])fetchPart(k)};
+ if(linked('calendar')&&['overview','planner','calendar'].includes(v))want('gevents');
+ if(linked('gmail')&&['overview','gmail','assistant'].includes(v))want('emails');
+ if(linked('drive')&&v==='drive')want('files');
+ if(linked('tasks')&&v==='tasks')want('gtasks');
+ if(S.me.admin&&v.startsWith('a_'))want('admin');
+}
+
+const A={
+ nav(id){UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
+ ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
+ dock(id){if(id==='home'){UI.sub=null;A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
+ scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},wxday(id){UI.wxDay=+id;UI.wx=null},preview(){UI.preview=!UI.preview},
+ widgets(){UI.modal={type:'widgets'}},wtoggle(id){const w=prefs().widgets;w[id]=w[id]===false;savePrefs()},
+ fav(id){prefs().favs[id]=!prefs().favs[id];savePrefs()},
+ async signout(){flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
+ async alerts(){if(!prefs().alerts){if(!('Notification'in window))return toast('This browser has no notifications');if(await Notification.requestPermission()!=='granted')return toast('Allow notifications for this site in your browser first')}prefs().alerts=!prefs().alerts;savePrefs()},
+ async dose(i){const h=habits().find(x=>x.type==='med'),on=!h.taken[i];h.taken[i]=on;h.value+=on?1:-1;if(on)UI.pop={type:'med',i:+i,done:h.value>=h.target};render();await sync('POST',`/habits/${h.id}/dose`,{dose:+i})},editmed(){UI.modal={type:'med'}},
+ filter(id){UI.filter=id},open(id){UI.modal=null;UI.drawer=id},close(){UI.drawer=null},closem(){UI.modal=null},
+ new(){UI.modal={type:'task'}},delegate(){UI.modal={type:'task',delegate:true}},edit(id){UI.modal={type:'task',id,delegate:task(id).assignee!==S.me.id}},
+ deltask(id){confirmBox('Delete this task?',task(id).shared?'This removes it for the assignee too.':'This cannot be undone.','Delete task',async()=>{await sync('DELETE','/tasks/'+id);UI.drawer=null;toast('Task deleted')})},
+ quick(id){const t=task(id);if(t.status==='completed')return t.review&&t.creator!==S.me.id?toast('This task was approved and is closed'):step(id,'reopen','Task reopened');if(t.status==='assigned')return A.ack(id);if(t.status==='in_review')return toast('Waiting for review');if(t.status==='blocked')return toast('Resume the task first');return finish(t)},
+ ack(id){return step(id,'ack','Task acknowledged')},finish(id){return finish(task(id))},block(id){return step(id,'block','Marked as blocked')},unblock(id){return step(id,'unblock','Work resumed')},
+ approve(id){return step(id,'approve','Task approved')},return(id){return step(id,'return','Returned for changes')},
+ sub(i){return sync('POST',`/tasks/${UI.drawer}/items/${i}/toggle`,{})},
+ find(id){UI.drawer=null;UI.modal={type:'slots',id,slots:slots(task(id))}},
+ async 'book-slot'(i){const m=UI.modal,s=m.slots[i],t=task(m.id);await sync('POST','/events',{title:'Focus: '+t.title,date:s.date,start:s.start,end:s.end,kind:'focus',task:t.id});UI.modal=null;toast('Focus time added to your calendar')},
+ adjust(i){const s=UI.modal.slots[i],t=task(UI.modal.id);UI.modal={...s,type:'event',title:'Focus: '+t.title,taskId:t.id,kind:'focus'}},
+ newevent(){UI.modal={type:'event',date:UI.view==='calendar'?UI.day:today()}},delevent(id){const e=S.events.find(x=>x.id===id);confirmBox('Delete this event?',e.title+(e.google?'\nIt is also removed from your Google Calendar.':''),'Delete event',async()=>{await sync('DELETE','/events/'+id);if(e.google)S.gevents=(S.gevents||[]).filter(g=>g.google!==e.google)})},
+ day(id){UI.day=id},week(n){UI.week=+n?UI.week+ +n:0},
+ month(n){if(+n){const d=new Date(UI.month+'-15T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+ +n);UI.month=d.toISOString().slice(0,7)}else{UI.month=today().slice(0,7);UI.day=today()}if(linked('calendar'))fetchPart("gevents")},
+ readall(){return sync('POST','/notifs/read',{})},
+ async notif(id){const n=S.notifs.find(x=>x.id===id);if(task(n.task))UI.drawer=n.task;if(!n.read)await sync('POST','/notifs/read',{id})},
+ reload(k){S[k]=null;S.failed={}},
+ async mail(id){UI.view='gmail';UI.mail=S.emails.find(m=>m.id===id);render();if(UI.mail.body!==undefined)return;const{message}=await api('GET','/google/mail/'+encodeURIComponent(id));Object.assign(S.emails.find(m=>m.id===id)||{},message);if(UI.mail?.id===id)UI.mail=S.emails.find(m=>m.id===id)||message},
+ mailtask(){UI.modal={type:'task',title:UI.mail.subject.slice(0,200),desc:(UI.mail.body||'').slice(0,1500)}},
+ mailevent(){const p=parse(UI.mail.subject+'. '+(UI.mail.body||'').slice(0,2000)),hit=p.find(x=>x.time)||{};const s=hit.time||'14:00';UI.modal={type:'event',title:UI.mail.subject.slice(0,200),date:hit.date||today(),start:s,end:two(Math.min(23,+s.slice(0,2)+1))+s.slice(2)}},
+ gtask(id){const t=S.gtasks.find(x=>x.id===id);UI.modal={type:'task',title:t.title,desc:t.notes,due:t.due}},
+ async keepfile(id){const f=S.files.find(x=>x.id===id);await sync('POST','/resources',{title:f.name.slice(0,200),url:f.url});toast('Saved to My Resources')},
+ disconnect(){confirmBox('Disconnect Google?','Calendar, Gmail, Drive and Tasks stop showing in Synapse. Nothing is deleted at Google.','Disconnect',async()=>{await sync('DELETE','/google');S.gevents=S.emails=S.files=S.gtasks=null;UI.mail=null;toast('Google disconnected')})},
+ tinc(id,el){const t=S.targets.find(x=>x.id===id),v=prog()[id]||0,n=Math.min(t.target,v+ +el.dataset.n);prog()[id]=n;if(v<t.target&&n>=t.target)toast(t.name+' completed for this week');render();return sync('POST',`/targets/${id}/progress`,{add:+el.dataset.n})},
+ tdec(id){prog()[id]=Math.max(0,(prog()[id]||0)-1);render();return sync('POST',`/targets/${id}/progress`,{add:-1})},
+ tfull(id){const t=S.targets.find(x=>x.id===id),v=(prog()[id]||0)>=t.target?0:t.target;prog()[id]=v;render();return sync('POST',`/targets/${id}/progress`,{value:v})},
+ async ackt(){if(S.progress.acked)return;await sync('POST','/targets/ack',{});toast('School targets acknowledged')},
+ deltarget(id){confirmBox('Remove this target?','It disappears from everyone’s weekly list, with its history.','Remove target',()=>sync('DELETE','/targets/'+id))},
+ newtarget(){UI.modal={type:'target'}},newproject(){UI.modal={type:'project'}},project(id){UI.modal={type:'project-view',id}},projecttask(id){UI.modal={type:'task',delegate:true,project:id}},
+ book(id){UI.book=id},newbook(){UI.modal={type:'book'}},
+ readmore(id,el){return setPage(id,S.books.find(b=>b.id===id).page+ +el.dataset.n)},
+ delbook(id){confirmBox('Remove this book?','Its notes and reading history are removed too.','Remove book',async()=>{await sync('DELETE','/books/'+id);UI.book=null})},
+ async habit(id){const h=habit(id),was=h.value;h.value=Math.round((h.value+h.step)*10)/10;const done=was<h.target&&h.value>=h.target;UI.pop={type:h.key==='water'?'water':'habit',id,done};if(done)toast(h.name+' done. Your plant grew.');render();await sync('POST',`/habits/${id}/log`,{add:h.step})},
+ async undohabit(id){const h=habit(id);if(!h.value)return;h.value=Math.max(0,Math.round((h.value-h.step)*10)/10);render();await sync('POST',`/habits/${id}/log`,{add:-h.step})},
+ newhabit(){UI.modal={type:'habit'}},delhabit(id){confirmBox('Remove this habit?','Its history is removed too.','Remove habit',()=>sync('DELETE','/habits/'+id))},
+ bpattern(id){Breath.stop();UI.breath.pattern=id},bminutes(n){Breath.stop();UI.breath.minutes=+n},breathe(){UI.breath.on?Breath.stop():Breath.start()},
+ delnote(id){confirmBox('Delete this note?','This cannot be undone.','Delete note',()=>sync('DELETE','/notes/'+id))},
+ delres(id){return sync('DELETE','/resources/'+id)},
+ ask(q){UI.chat.push(['me',q],['',answer(q)])},
+ palette(id){themed();Object.assign(prefs(),{palette:id,custom:null});savePrefs()},
+ mode(id){themed();prefs().mode=id;savePrefs()},motion(id){prefs().motion=id;savePrefs()},art(id){prefs().scene=id;savePrefs();toast('Dashboard illustration updated')},
+ yes(){const f=UI.modal.fn;UI.modal=null;return f()},
+ unit(id){UI.unit=id;if(UI.view==='m_org'&&S.perms.configure)A.nav('m_config')},
+ unlink(id){return unitPatch({unlink:id})},uhead(id){return sync('POST',`/units/${UI.unit}/people`,{user:id,as:'head'})},umember(id){return sync('POST',`/units/${UI.unit}/people`,{user:id,as:'member'})},
+ example(){$('#cap').value='Prepare lesson plans tomorrow, meeting with Principal on Friday at 10 AM, read 20 pages tonight, remind me to submit the report next Monday'},
+ copy(v){return navigator.clipboard.writeText(v).then(()=>toast('Copied'),()=>toast('Select the text and copy it'))},
+ copyreport(){const t=mgmtTasks(),x=Object.keys(LABEL).map(k=>`${LABEL[k]}: ${t.filter(y=>y.status===k).length}`).join('\n');return navigator.clipboard.writeText(x).then(()=>toast('Report copied'),()=>{UI.modal={type:'info',title:'Report',text:x}})},
+ padmin(id){const p=S.admin.people.find(x=>x.id===id),go=()=>adminDo('PATCH','/people/'+id,{admin:!p.is_admin});return p.is_admin?go():confirmBox('Make administrator?',p.name+' will be able to manage accounts, apps and the organization.','Make administrator',go)},
+ pstatus(id){const p=S.admin.people.find(x=>x.id===id),off=p.status==='active',go=()=>adminDo('PATCH','/people/'+id,{status:off?'suspended':'active'});return off?confirmBox('Suspend this account?',p.name+' is signed out of Synapse at once and cannot use it to open other apps. Apps they already have open stay open until those sessions end.','Suspend',go):go()},
+ appedit(id){UI.modal={type:'app',id}},appkey(id){UI.modal={type:'appkey',id}},
+ appkeydel(id){confirmBox('Remove the sign-in key?','The app stops accepting Synapse sign-in at once.','Remove key',()=>adminDo('DELETE',`/apps/${id}/key`))}
+};
+async function setPage(id,v){const b=S.books.find(x=>x.id===id),was=b.page,p=Math.max(0,Math.min(b.pages,v));await sync('POST',`/books/${id}/page`,{page:p});if(was<b.pages&&p>=b.pages)toast('Book finished. A flower is blooming.')}
+/* covers are shrunk here, so only a small picture is ever uploaded */
+async function coverOf(file){
+ if(!file?.size)return null;
+ const img=await createImageBitmap(file).catch(()=>{throw new Error('This image cannot be read. Try a JPG or PNG.')}),c=document.createElement('canvas');c.width=220;c.height=320;
+ const k=Math.max(220/img.width,320/img.height);c.getContext('2d').drawImage(img,(220-img.width*k)/2,(320-img.height*k)/2,img.width*k,img.height*k);
+ return c.toDataURL('image/jpeg',.8);
+}
+
+/* forms: a returned promise keeps the form locked until the server has answered */
+const F={
+ async med(d){const h=habits().find(x=>x.type==='med');await sync('PUT',`/habits/${h.id}/med`,{name:d.name,doses:[0,1,2,3].map(i=>d['t'+i]).filter(Boolean)});UI.modal=null;toast('Medication saved')},
+ async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review};if(m.id)await sync('PUT','/tasks/'+m.id,b);else await sync('POST','/tasks',m.delegate?b:{...b,assignee:undefined});UI.modal=null;toast(m.id?'Changes saved':m.delegate?'Delegated to '+user(d.assignee).name:'Task created')},
+ async event(d){const m=UI.modal,clash=events().some(e=>!e.allDay&&e.date===d.date&&e.start<d.end&&d.start<e.end);await sync('POST','/events',{...d,meet:!!d.meet,kind:m.kind||'meeting',task:m.taskId});UI.modal=null;toast(clash?'Added. It overlaps another event.':'Event added')},
+ async note(d,f){await sync('POST','/notes',d);f.reset();toast('Note saved')},
+ async res(d,f){await sync('POST','/resources',d);f.reset()},
+ ask(d,f){A.ask(d.q);f.reset()},
+ async sub(d,f){await sync('POST',`/tasks/${UI.drawer}/items`,{kind:'step',value:d.v});f.reset()},
+ async link(d,f){await sync('POST',`/tasks/${UI.drawer}/items`,{kind:'link',value:d.v});f.reset()},
+ async comment(d,f){await sync('POST',`/tasks/${UI.drawer}/items`,{kind:'comment',value:d.v});f.reset()},
+ async book(d){const had=new Set(S.books.map(b=>b.id));await sync('POST','/books',{...d,cover:await coverOf(d.cover)});UI.book=S.books.find(b=>!had.has(b.id))?.id;UI.modal=null;toast('Book added')},
+ async habit(d){await sync('POST','/habits',{name:d.name,target:d.target,unit:d.unit,freq:d.freq,reminder:d.rem});UI.modal=null},
+ async target(d){await sync('POST','/targets',{...d,official:!!d.official});UI.modal=null},
+ async project(d){await sync('POST','/projects',d);UI.modal=null;toast('Project created. Choose it when you delegate a task.')},
+ async unit(d,f){await sync('POST','/units',{name:d.name,parent:UI.unit});f.reset();toast('Sub-division created')},
+ capture(d,f){UI.capture=parse(d.text);if(!UI.capture.length){UI.capture=null;toast('Type at least one item')}else{UI.modal={type:'capture'};f.reset()}},
+ async review(d){const items=UI.capture.map((_,i)=>({type:d['type'+i],title:d['title'+i].trim(),date:d['date'+i]||today(),time:d['time'+i]})).filter(i=>i.type!=='Skip'&&i.title);if(items.length)await sync('POST','/capture',{items});UI.modal=null;UI.capture=null;toast(items.length+' item'+(items.length!==1?'s':'')+' saved')},
+ drive(d){UI.drive=d.q.trim();S.files=null},
+ async app(d){const m=UI.modal,b={...d,active:!!d.active,roles:Object.keys(ROLES).filter(r=>d['role-'+r])};await adminDo(m.id?'PUT':'POST','/apps'+(m.id?'/'+m.id:''),b);UI.modal=null;await sync('GET','/state');toast('App saved')},
+ async appkey(d){const j=await adminDo('POST',`/apps/${UI.modal.id}/key`,d);UI.modal={type:'appkey',key:j.key}}
+};
+
+/* guided breathing */
+const Breath={
+ start(){
+  const b=UI.breath,steps=BREATH[b.pattern][2],t0=Date.now(),total=steps.reduce((a,s)=>a+s[1],0),end=b.minutes*60;b.on=true;b.t0=t0;let cur=-1;
+  /* finish the last full cycle at or after the chosen time */
+  const stop=Math.ceil(end/total)*total;
+  const tick=()=>{
+   const s=(Date.now()-t0)/1000;if(s>=stop)return Breath.stop(true);
+   let x=s%total,i=0;while(x>=steps[i][1])x-=steps[i++][1];
+   const orb=$('.breath-orb');if(!orb)return Breath.stop();
+   if(i!==cur){cur=i;$('#b-say').textContent=steps[i][0];if(steps[i][0]!=='Hold'){orb.style.transitionDuration=steps[i][1]+'s';orb.style.transform=`scale(${steps[i][0]==='Breathe in'?1:.45})`}}
+   $('#b-count').textContent=Math.ceil(steps[i][1]-x);
+  };
+  tick();b.timer=setInterval(tick,200);
+ },
+ async stop(done){
+  const b=UI.breath;if(!b.on)return;clearInterval(b.timer);b.on=false;
+  const n=done?b.minutes:Math.floor((Date.now()-b.t0)/6e4),orb=$('.breath-orb'),h=habits().find(x=>x.key==='mind');
+  if(orb){orb.style.transitionDuration='1s';orb.style.transform='scale(.45)';$('#b-say').textContent=done?'Well done':'Ready';$('#b-count').textContent=''}
+  render();
+  if(n>0&&h)try{await sync('POST',`/habits/${h.id}/log`,{add:n});toast(`${n} mindful minute${n>1?'s':''} added`);if(done)burst(orb,['#ffd45c','#9be0b0','#afb6ec'],24);render()}catch(e){toast(e.message)}
+ }
+};
+
+/* ---------- events ---------- */
+async function run(fn){
+ try{const p=fn();render();if(p?.then){await p;render()}}
+ catch(e){toast(e.message);if(e.status===409||e.status===404)await refresh();else render()}
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;run(()=>A[el.dataset.act]?.(el.dataset.id,el))});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.dataset.busy)return;f.dataset.busy=1;await run(()=>F[f.dataset.form]?.(Object.fromEntries(new FormData(f)),f));delete f.dataset.busy});
+document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k)return;
+ if(k==='progress')task(el.dataset.id).progress=+el.value;
+ if(k==='page')S.books.find(b=>b.id===el.dataset.id).page=+el.value;
+ if(k==='people')UI.people=el.value;
+ if(k==='color'){const c=[...colors()];c[el.dataset.id]=el.value;prefs().custom=c;savePrefs()}
+ render()});
+document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=el.dataset.id,v=el.value;
+ if(el.dataset.input==='progress')return run(()=>sync('POST',`/tasks/${id}/progress`,{value:+v}));
+ if(el.dataset.input==='page')return run(()=>setPage(id,+v));
+ const C={bnotes:()=>sync('PATCH','/books/'+id,{notes:v}),bquote:()=>sync('PATCH','/books/'+id,{quote:v}),blink:()=>sync('PATCH','/books/'+id,{link:v}),
+  tgt:()=>sync('PATCH','/targets/'+id,{target:+v}),uname:()=>unitPatch({name:v}),
+  uparent:()=>unitPatch({parent:v||null}).then(()=>toast('Reporting line updated')).catch(x=>{el.value=el.dataset.v;throw x}),
+  ulink:()=>{if(v){el.value='';return unitPatch({link:v})}},
+  ptitle:()=>adminDo('PATCH','/people/'+id,{title:v}),prole:()=>adminDo('PATCH','/people/'+id,{role:v}).then(()=>toast('Role updated')).catch(x=>{el.value=el.dataset.v;throw x})};
+ if(C[k])run(C[k])});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.sub||UI.preview){UI.sub=null;UI.preview=false}else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
+addEventListener('popstate',()=>{const v=location.hash.slice(1)||'overview';if(V[v]){A.nav(v);render()}});
+addEventListener('pagehide',flushPrefs);
+
+/* ---------- keeping up to date ---------- */
+let lastSync=0;
+function take(st){
+ const known=S.notifs&&new Set(S.notifs.map(n=>n.id));if(prefTimer)delete st.prefs;
+ Object.assign(S,st);S.prefs={...PREFS,...S.prefs};if(S.prefs.palette!=='Landscape'&&!PALETTES[S.prefs.palette])S.prefs.palette='Landscape';
+ if(known)S.notifs.filter(n=>!n.read&&!known.has(n.id)).slice(0,3).forEach(n=>alertUser(n.text));lastSync=Date.now();
+}
+async function refresh(){try{const j=await api('GET','/state');take(j);render()}catch(e){if(!e.status)toast(e.message)}}
+const busy=()=>UI.modal||UI.breath.on||pending||document.activeElement?.matches('input,textarea,select');
+function alertUser(text){toast(text);if(prefs().alerts&&'Notification'in window&&Notification.permission==='granted')try{new Notification('Pribadi Synapse',{body:text,icon:'/img/apple-touch-icon.png'})}catch(e){/* some phones only allow this from a service worker */}}
+function remind(now){
+ S.tasks.filter(t=>t.assignee===S.me.id&&t.status!=='completed'&&t.reminder===today()+' '+now).forEach(t=>alertUser('Reminder: '+t.title.replace(/^Reminder: /,'')));
+ habits().forEach(h=>{if(h.type==='med')h.doses.forEach((t,i)=>{if(t===now&&!h.taken[i])alertUser('Time for your '+now+' dose')});else if(h.reminder===now&&h.value<h.target)alertUser('Time for: '+h.name)});
+}
+const loadWeather=()=>api('GET','/weather').then(j=>{S.weather=j.weather},()=>{});
+async function boot(){
+ const q=new URLSearchParams(location.search);
+ try{const[st]=await Promise.all([api('GET','/state'),Promise.race([loadWeather(),new Promise(r=>setTimeout(r,1500))])]);take(st)}
+ catch(e){document.querySelector('.splash b').textContent=e.message;document.querySelector('.splash').classList.add('stay');return}
+ UI.book=S.books[0]?.id;
+ const v=q.get('view')||location.hash.slice(1);if(V[v])A.nav(v);
+ history.replaceState(null,'','/'+(UI.view==='overview'?'':'#'+UI.view));
+ render();
+ const E_={cancelled:'Google was not connected','other-account':'Use the same Google account you sign in with','not-granted':'Google access was not granted. Tick the box on Google’s page and try again.',google:'Google sign-in did not finish. Try again.'};
+ if(q.get('connected')&&SERVICES[q.get('connected')])toast(SERVICES[q.get('connected')][0]+' connected');
+ if(q.get('error'))toast(E_[q.get('error')]||'Google was not connected. Try again.');
+ let lastPeriod=period(),lastMin='',lastDay=today(),lastCols=columns();
+ setInterval(()=>{tick();const n=nowParts(),min=two(n.h)+':'+two(n.m);
+  if(min!==lastMin){if(lastMin)remind(min);lastMin=min;if(today()!==lastDay){lastDay=today();refresh()}else if(!busy())render();if(n.m%30===0)loadWeather()}
+  if(period()!==lastPeriod){lastPeriod=period();render()}
+  if(!document.hidden&&!busy()&&Date.now()-lastSync>9e4){lastSync=Date.now();refresh()}},1000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy()&&Date.now()-lastSync>3e4)refresh()});
+ addEventListener('resize',()=>{if(columns()!==lastCols){lastCols=columns();render()}});
+}
+boot();

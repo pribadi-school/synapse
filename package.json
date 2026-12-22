@@ -1,0 +1,27 @@
+{
+  "name": "pribadi-synapse",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Staff super app and single sign-on hub for Pribadi School",
+  "main": "app.js",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node app.js",
+    "migrate": "node scripts/migrate.js",
+    "seed:demo": "node scripts/seed-demo.js",
+    "vendor": "node scripts/vendor.js",
+    "test": "node --test --test-concurrency=4 \"test/*.test.js\""
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "jose": "^6.3.1",
+    "mysql2": "^3.27.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@phosphor-icons/web": "^2.1.1"
+  }
+}
