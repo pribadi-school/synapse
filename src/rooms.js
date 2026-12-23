@@ -40,6 +40,13 @@ function mount(r, { pool }) {
   r.get('/rooms', async (req, res) => res.json(await list(req)));
   // Names for the invite list: active colleagues only, no addresses.
   r.get('/rooms/people', async (req, res) => res.json({ people: await db("SELECT id, name, title FROM users WHERE status = 'active' AND id <> ? ORDER BY name", [req.user.id]) }));
+  // Highlights shared into rooms about this book, from the rooms this person can see. Shown inside the book.
+  r.get('/rooms/shared/:book', async (req, res) => res.json({
+    shared: (await db(`SELECT p.id, p.room_id, r.name AS room, u.name, p.body, p.chapter, p.start_at, p.end_at FROM room_posts p
+      JOIN rooms r ON r.id = p.room_id JOIN users u ON u.id = p.user_id LEFT JOIN room_members m ON m.room_id = r.id AND m.user_id = ?
+      WHERE r.book_id = ? AND p.mark_kind = 'highlight' AND (r.private = 0 OR m.user_id IS NOT NULL) ORDER BY p.id LIMIT 500`, [req.user.id, req.params.book]))
+      .map(p => ({ id: p.id, roomId: p.room_id, room: p.room, name: p.name, comment: p.body, chapter: p.chapter, start: p.start_at, end: p.end_at })),
+  }));
   r.get('/rooms/:id', async (req, res) => res.json(await detail(req, await roomFor(req))));
   r.post('/rooms', async (req, res) => {
     const b = req.body, room = { id: newId(), name: str(b.name, 'Room name', 80), about: str(b.about, 'Description', 300, false), private: b.private ? 1 : 0, owner_id: req.user.id };

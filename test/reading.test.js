@@ -78,5 +78,10 @@ test('a room is about a book; a shared highlight can be answered', async () => {
   assert.deepEqual([post.quote, post.body, post.chapter, post.start], ['a fine line', 'why?', 2, 5]);
   const reply = (await b('POST', `/api/rooms/${id}/posts`, { body: 'Because', reply: post.id })).body.room.posts[1];
   assert.equal(reply.reply, post.id);
+  const seen = (await b('GET', '/api/rooms/shared/bk1')).body.shared.find(x => x.id === post.id);
+  assert.deepEqual([seen.start, seen.end, seen.comment], [5, 30, 'why?']);
+  const hidden = (await a('POST', '/api/rooms', { name: 'Closed', book: 'bk1', private: true })).body.id;
+  await a('POST', `/api/rooms/${hidden}/share`, { mark });
+  assert.ok((await b('GET', '/api/rooms/shared/bk1')).body.shared.every(x => x.roomId !== hidden), 'private rooms stay private');
   assert.equal((await a('DELETE', `/api/rooms/${id}/posts/${post.id}`)).body.room.posts.length, 0);
 });

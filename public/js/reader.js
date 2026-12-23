@@ -316,7 +316,7 @@ const Reader=(()=>{
    if(x.chapter===meta.chapter)reveal();else jump(x.chapter,0,0).then(reveal);
   };
   const guest=target&&target.kind==='highlight'?{id:'guest',kind:'highlight',chapter:target.chapter,start:target.start,end:target.end,color:'shared',note:''}:null;
-  marks=Marks({root,meta,guest,bookId:id,titles:book.titles,pageEl,alive:()=>!!root,go:stepTo,
+  marks=Marks({root,meta,guest,bookId:meta.local?null:id,openRoom:room=>{close();roomActions.roomopen(room).then(render).catch(e=>toast(e.message))},titles:book.titles,pageEl,alive:()=>!!root,go:stepTo,
    onPage:pos=>scrolling()?Math.abs(meta.pos-pos)<.5/pages:Math.min(pages-1,Math.round(pos*pages))===page,
    pageText(){const v=viewEl().getBoundingClientRect();const el=[...pageEl().querySelectorAll('p,h1,h2,h3,li,blockquote')].find(n=>[...n.getClientRects()].some(r=>r.right>v.left+4&&r.left<v.right-4&&r.bottom>v.top+4&&r.top<v.bottom));return(el?.textContent||'').trim().replace(/\s+/g,' ')}});
   root.addEventListener('change',e=>{e.stopPropagation();

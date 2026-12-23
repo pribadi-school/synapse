@@ -3,21 +3,23 @@
 const MARK_COLORS=['yellow','green','blue','pink'];
 function Marks(c){
  const key=(c.meta.title+' | '+c.meta.author).slice(0,160);
- let list=[],picked=null,editing=null,tab='toc',timer;
+ let list=[],others=[],picked=null,editing=null,tab='toc',timer;
  const q=s=>c.root.querySelector(s);
  const bar=document.createElement('div');bar.className='r-mark';bar.hidden=true;c.root.append(bar);
  const textNodes=()=>{const out=[],w=document.createTreeWalker(c.pageEl(),NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('.r-more')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});while(w.nextNode())out.push(w.currentNode);return out};
  const offset=(node,at)=>{const r=document.createRange();r.selectNodeContents(c.pageEl());r.setEnd(node,at);return r.toString().length};
  function paint(){
   const page=c.pageEl();if(!page)return;
-  page.querySelectorAll('mark[data-m]').forEach(m=>m.replaceWith(...m.childNodes));page.normalize();
-  for(const h of [...list,...(c.guest?[c.guest]:[])].filter(x=>x.kind==='highlight'&&x.chapter===c.meta.chapter)){
+  page.querySelectorAll('mark[data-m],mark[data-s]').forEach(m=>m.replaceWith(...m.childNodes));page.normalize();
+  const same=(a,b)=>a.chapter===b.chapter&&a.start===b.start&&a.end===b.end;
+  const own=[...list,...(c.guest?[c.guest]:[])].filter(x=>x.kind==='highlight');
+  for(const h of [...own,...others.filter(o=>!own.some(x=>same(x,o))).map(o=>({...o,shared:true,color:'shared'}))].filter(x=>x.chapter===c.meta.chapter)){
    let seen=0;
    for(const node of textNodes()){
     const from=Math.max(0,h.start-seen),to=Math.min(node.length,h.end-seen);seen+=node.length;
     if(to<=from||!node.data.slice(from,to).trim())continue;
     const r=document.createRange();r.setStart(node,from);r.setEnd(node,to);
-    const m=document.createElement('mark');m.dataset.m=h.id;m.className=h.color+(h.note?' noted':'');r.surroundContents(m);
+    const m=document.createElement('mark');m.dataset[h.shared?'s':'m']=h.id;m.className=h.color+(h.note?' noted':'');r.surroundContents(m);
    }
   }
   button();
@@ -40,6 +42,13 @@ function Marks(c){
   const start=offset(r.startContainer,r.startOffset),end=offset(r.endContainer,r.endOffset),text=r.toString().trim();
   if(!text||end<=start)return;
   picked={start,end,text:text.slice(0,2000)};editing=sharing=null;show();
+ }
+ /* everyone who shared the same words, with what they said */
+ function showShared(o){
+  const all=others.filter(x=>x.chapter===o.chapter&&x.start===o.start&&x.end===o.end);
+  editing=picked=null;sharing=o;
+  bar.innerHTML=`<div class="r-mark-row"><b class="grow">Shared highlight</b><button data-mk="close" aria-label="Close">✕</button></div>${all.map(x=>`<p><b>${esc(x.name)}</b> in ${esc(x.room)}${x.comment?`<br>${esc(x.comment)}`:''}</p>`).join('')}<button class="r-save" data-mk="goroom" data-v="${o.roomId}">Open discussion</button>`;
+  bar.hidden=false;
  }
  const onSelect=()=>{clearTimeout(timer);timer=setTimeout(selected,250)};
  document.addEventListener('selectionchange',onSelect);
@@ -70,6 +79,7 @@ function Marks(c){
   }
   if(k==='share'){try{await api('POST',`/rooms/${b.dataset.v}/share`,{mark:sharing.id});toast('Shared with the room');hide()}catch(err){toast(err.message)}return}
   if(k==='newroom'){try{const j=await api('POST','/rooms',{name:c.meta.title.slice(0,80),book:c.bookId});await api('POST',`/rooms/${j.id}/share`,{mark:sharing.id});S.rooms=null;toast('Public room started and passage shared');hide()}catch(err){toast(err.message)}return}
+  if(k==='goroom')return c.openRoom(b.dataset.v);
   if(k==='remove'){await send('DELETE','/marks/'+editing.id);paint();hide()}
  });
  function panel(){
@@ -80,11 +90,12 @@ function Marks(c){
    :mine.map(x=>`<button data-go="${x.id}"><small>${esc(c.titles[x.chapter]||'')}</small>${tab==='highlight'?`<span><i class="dot-c ${x.color}"></i>${esc(x.text.slice(0,160))}</span>${x.note?`<em>${esc(x.note.slice(0,200))}</em>`:''}`:`<span>${esc(x.text||'Bookmarked page')}</span>`}</button>`).join('')||`<p class="r-none">${tab==='highlight'?'Select words in the book to highlight them.':'Tap the bookmark at the top to keep a page.'}</p>`);
  }
  send('GET','/marks?book='+encodeURIComponent(key)).then(j=>{if(j&&c.alive())paint()});
+ if(c.bookId)api('GET','/rooms/shared/'+encodeURIComponent(c.bookId)).then(j=>{others=j.shared;if(c.alive())paint()}).catch(()=>{});
  return{
   paint,button,panel,hide,
   get open(){return!bar.hidden},
   contains:n=>bar.contains(n),
-  tap(e){const m=e.target.closest?.('mark[data-m]');if(!m)return false;editing=list.find(x=>x.id===m.dataset.m);if(!editing)return false;picked=null;show();return true},
+  tap(e){const s=e.target.closest?.('mark[data-s]');if(s&&!e.target.closest('mark[data-m]')){const o=others.find(x=>String(x.id)===s.dataset.s);if(o){showShared(o);return true}}const m=e.target.closest?.('mark[data-m]');if(!m)return false;editing=list.find(x=>x.id===m.dataset.m);if(!editing)return false;picked=null;show();return true},
   async bookmark(){
    const b=here();
    if(b){await send('DELETE','/marks/'+b.id);toast('Bookmark removed')}
