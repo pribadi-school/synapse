@@ -11,7 +11,9 @@ const head=(title,sub,right='')=>`<div class="head row between wrap"><div><h1>${
 const card=(title,body,right='',style='')=>`<section class="card" style="${style}"><div class="row between wrap" style="margin-bottom:8px"><h2>${title}</h2>${right}</div>${body}</section>`;
 const go=(v,label)=>`<button class="btn ghost" data-act="nav" data-id="${v}">${label}</button>`;
 const tabs=(act,cur,list)=>`<div class="tabs">${list.map(([v,l])=>`<button class="${cur===v?'on':''}" data-act="${act}" data-id="${v}">${l}</button>`).join('')}</div>`;
-const taskRow=(t,who)=>`<div data-key="${t.id}">${t.assignee===S.me.id?check(t.status==='completed','quick',t.id,'Complete '+t.title):avatar(t.assignee)}<button class="grow click" data-act="open" data-id="${t.id}" style="text-align:left"><span class="${t.status==='completed'?'done-t':''}" style="font-weight:600;display:block">${esc(t.title)}</span><span class="muted small">${who?esc(user(t.assignee).name)+', ':''}${fmt(t.due)}${t.creator!==t.assignee?', from '+esc(first(user(t.creator))):', personal'}</span></button><span style="width:60px;flex:none">${bar(t.progress)}</span>${tag(t)}</div>`;
+const taskRow=(t,who)=>`<div data-key="${t.id}" class="${t.status==='completed'?'finished':''}">${t.assignee===S.me.id?check(t.status==='completed','quick',t.id,'Complete '+t.title):avatar(t.assignee)}<button class="grow click" data-act="open" data-id="${t.id}" style="text-align:left"><span class="${t.status==='completed'?'done-t':''}" style="font-weight:600;display:block">${esc(t.title)}</span><span class="muted small">${who?esc(user(t.assignee).name)+', ':''}${fmt(t.due)}${t.creator!==t.assignee?', from '+esc(first(user(t.creator))):', personal'}</span></button><span style="width:60px;flex:none">${bar(t.progress)}</span>${tag(t)}</div>`;
+// A task finished today stays in its list, greyed and crossed out, until tomorrow.
+const listed=t=>t.status!=='completed'||t.completed===today();
 const rows=(arr,who,msg)=>arr.length?`<div class="list">${arr.map(t=>taskRow(t,who)).join('')}</div>`:empty(msg);
 
 /* ---------- illustrations ---------- */
@@ -45,7 +47,7 @@ const wOn=id=>WIDGETS.find(w=>w[0]===id)[3]||prefs().widgets[id]!==false;
 const columns=()=>innerWidth>=1280?3:innerWidth>=960?2:1;
 V.overview=()=>{
  const mine=myTasks(),open=mine.filter(t=>t.status!=='completed').sort((a,b)=>a.due>b.due?1:-1);
- const due=open.filter(t=>t.due<=today()),newd=open.filter(t=>t.status==='assigned');
+ const due=open.filter(t=>t.due<=today()),shown=mine.filter(listed).sort((a,b)=>a.due>b.due?1:-1),newd=open.filter(t=>t.status==='assigned');
  const all=events(),ev=all.filter(e=>e.date===today());
  const water=habits().find(h=>h.key==='water'),med=habits().find(h=>h.type==='med'),reading=S.books.filter(b=>b.cat==='reading');
  const tg=S.targets,done=tg.filter(t=>(prog()[t.id]||0)>=t.target).length;
@@ -56,8 +58,8 @@ V.overview=()=>{
  const chips=['What should I focus on today?','Summarize my unread emails','Remind me about upcoming deadlines'];
  /* [builder, rough height used to balance the columns] */
  const make={
-  today:[()=>card('Today and overdue',rows(due,false,'Nothing due today.'),go('tasks','All tasks')),90+due.length*62],
-  soon:[()=>card('Coming up',rows(open.filter(t=>t.due>today()).slice(0,4),false,'No upcoming deadlines.')),90+Math.min(4,open.length)*62],
+  today:[()=>card('Today and overdue',rows(shown.filter(t=>t.due<=today()),false,'Nothing due today.'),go('tasks','All tasks')),90+shown.filter(t=>t.due<=today()).length*62],
+  soon:[()=>card('Coming up',rows(shown.filter(t=>t.due>today()).slice(0,4),false,'No upcoming deadlines.')),90+Math.min(4,shown.length)*62],
   cal:[()=>card('Today’s calendar',ev.length?`<div class="list">${ev.map(e=>`<div><b style="width:92px;flex:none">${span(e)}</b><span class="grow">${esc(e.title)}</span>${meetLink(e)}</div>`).join('')}</div>`:empty('No events today.'),go('planner','Planner')),90+ev.length*45],
   water:[()=>water?card('Drink water',`<div class="row" style="gap:18px">${waterArt(pct(water.value,water.target))}<div class="grow"><b class="num" style="font-size:34px">${water.value}</b> <span class="muted">of ${water.target} glasses</span>${cups(water)}<div class="row"><button class="btn pri" data-act="habit" data-id="${water.id}">${ic('plus')} Drink a glass</button><button class="ib" data-act="undohabit" data-id="${water.id}" aria-label="Undo">${ic('arrow-counter-clockwise')}</button></div></div></div>`,go('habits','All habits')):'',230],
   med:[()=>med?`<section class="card stack" style="gap:10px">${medCard(med)}</section>`:'',250],
@@ -81,7 +83,7 @@ V.overview=()=>{
  (hidden?`<button class="addtile" data-act="widgets">${ic('plus')} Add a widget (${hidden} hidden)</button>`:'');
 };
 V.tasks=()=>{
- const m=myTasks(),f={open:m.filter(t=>t.status!=='completed'),delegated:m.filter(t=>t.creator!==S.me.id),personal:m.filter(t=>!t.shared),done:m.filter(t=>t.status==='completed')};
+ const m=myTasks(),f={open:m.filter(listed),delegated:m.filter(t=>t.creator!==S.me.id),personal:m.filter(t=>!t.shared),done:m.filter(t=>t.status==='completed')};
  return head('My Tasks','Everything assigned to you, personal and school.',`<button class="btn pri" data-act="new">${ic('plus')} New task</button>`)+tabs('filter',UI.filter,[['open','Open'],['delegated','Delegated to me'],['personal','Personal'],['done','Completed']])+card('Tasks',rows(f[UI.filter],false,'No tasks here yet.'))+(linked('tasks')?card('From Google Tasks',S.gtasks?`<div class="list">${S.gtasks.map(t=>`<div data-key="${esc(t.id)}"><span class="grow">${esc(t.title)}${t.due?`<br><span class="small muted">${fmt(t.due)}</span>`:''}</span><button class="btn" data-act="gtask" data-id="${esc(t.id)}">Add to My Tasks</button></div>`).join('')||empty('Nothing open in Google Tasks.')}</div>`:loadState('gtasks')):'');
 };
 /* events that overlap share the column side by side */

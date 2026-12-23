@@ -191,3 +191,6 @@ header.top{position:relative;z-index:6}
 .account .acct{padding:6px 10px 10px;overflow-wrap:anywhere;border-bottom:1px solid var(--edge);margin-bottom:4px}
 .account .pop>button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:11px;text-align:left}
 .account .pop>button:hover{background:color-mix(in srgb,var(--ink,#1b2450) 8%,transparent)}
+/* finished today: still in place, but greyed and crossed out */
+.list>div.finished>:not(.check){opacity:.5;filter:grayscale(1);transition:opacity .4s,filter .4s}
+.list>div.finished .done-t{opacity:1}
