@@ -82,3 +82,7 @@ header.top{padding-top:calc(10px + env(safe-area-inset-top))}
   .reader::before{content:"";position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:rgb(0 0 0/.42);z-index:7;pointer-events:none}
  }
 }
+
+/* while the opening screen shows, nothing coloured sits behind it: iOS tints the area under the clock with what is there */
+html:has(.splash:not(.bye)),html:has(.splash:not(.bye)) body{background:#fff}
+html:has(.splash:not(.bye)) #sky,html:has(.splash:not(.bye)) #root,html:has(.splash:not(.bye)) #dock{visibility:hidden}
