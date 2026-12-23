@@ -53,7 +53,7 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
     if (delegated && !o.team.has(to)) throw new ApiError(403, 'You can only delegate to people in your team');
     const unit = delegated && b.unit ? (o.scope.find(u => u.id === b.unit) || no()).id : null, project = await projectId(req, b.project), id = newId();
     await tx(pool, async c => {
-      await rows(c, 'INSERT INTO tasks SET ?', [{ id, ...f, creator_id: req.user.id, assignee_id: to, unit_id: unit, project_id: project, status: delegated ? 'assigned' : 'acknowledged', review: delegated && b.review ? 1 : 0, shared: delegated ? 1 : 0 }]);
+      await rows(c, 'INSERT INTO tasks SET ?', [{ id, ...f, creator_id: req.user.id, assignee_id: to, unit_id: unit, project_id: project, status: delegated ? 'assigned' : 'acknowledged', review: delegated && b.review ? 1 : 0, shared: delegated || b.schoolwork === true ? 1 : 0 }]);
       await log(c, { id }, req, 'Created');
       await notify(c, to, req, `${req.user.name} delegated “${f.title}” to you.`, id);
     });
@@ -63,7 +63,9 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
     const f = taskFields(req.body), project = await projectId(req, req.body.project);
     await tx(pool, async c => {
       const t = await findTask(req, x => x.owner, c);
-      await rows(c, 'UPDATE tasks SET ? WHERE id = ?', [{ ...f, project_id: project, ...(t.shared ? { review: req.body.review ? 1 : 0 } : {}) }, t.id]);
+      // Only a task someone made for themselves can be switched between private and school work; delegated ones stay shared.
+      const own = t.creator_id === t.assignee_id, share = own && typeof req.body.schoolwork === 'boolean';
+      await rows(c, 'UPDATE tasks SET ? WHERE id = ?', [{ ...f, project_id: project, ...(share ? { shared: req.body.schoolwork ? 1 : 0 } : {}), ...(!own && t.shared ? { review: req.body.review ? 1 : 0 } : {}) }, t.id]);
       await log(c, t, req, 'Edited');
       await notify(c, t.assignee_id, req, `${req.user.name} updated “${f.title}”.`, t.id);
     });

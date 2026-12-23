@@ -11,6 +11,17 @@ test('personal tasks stay private, even from leadership', async () => {
   assert.ok(head.tasks.some(t => t.id === 't1')); assert.ok(!head.tasks.some(t => ['t3', 't4'].includes(t.id)));
   const h = await s.as('head'); assert.equal((await h('POST', '/api/tasks/t3/items', { kind: 'comment', value: 'hi' })).status, 404);
 });
+test('your own task is private until you mark it as school work', async () => {
+  const t = await s.as('teacher'), boss = await s.as('head'), base = { title: 'Marking exams', due: today(), hours: 3 };
+  const made = (await t('POST', '/api/tasks', base)).body.tasks.find(x => x.title === base.title);
+  const bossSees = async () => (await boss('GET', '/api/state')).body.tasks.some(x => x.id === made.id);
+  assert.equal(made.shared, false); assert.equal(await bossSees(), false);
+  await t('PUT', '/api/tasks/' + made.id, { ...base, schoolwork: true }); assert.equal(await bossSees(), true);
+  await t('PUT', '/api/tasks/' + made.id, base); assert.equal(await bossSees(), true, 'left as it was when not mentioned');
+  assert.equal((await boss('PUT', '/api/tasks/' + made.id, { ...base, schoolwork: false })).status, 404, 'only its owner can change it');
+  await t('PUT', '/api/tasks/' + made.id, { ...base, schoolwork: false }); assert.equal(await bossSees(), false);
+  await t('DELETE', '/api/tasks/' + made.id);
+});
 test('delegate, acknowledge, submit, return, approve', async () => {
   const boss = await s.as('smp'), t = await s.as('teacher'), base = { title: 'Report', due: today(), hours: 1, priority: 'High' };
   const made = (await boss('POST', '/api/tasks', { ...base, assignee: 'teacher', unit: 'teach', review: true })).body.tasks.find(x => x.title === 'Report');
