@@ -83,7 +83,7 @@ const A={
  find(id){UI.drawer=null;UI.modal={type:'slots',id,slots:slots(task(id))}},
  async 'book-slot'(i){const m=UI.modal,s=m.slots[i],t=task(m.id);await sync('POST','/events',{title:'Focus: '+t.title,date:s.date,start:s.start,end:s.end,kind:'focus',task:t.id});UI.modal=null;toast('Focus time added to your calendar')},
  adjust(i){const s=UI.modal.slots[i],t=task(UI.modal.id);UI.modal={...s,type:'event',title:'Focus: '+t.title,taskId:t.id,kind:'focus'}},
- newevent(){UI.modal={type:'event',date:UI.view==='calendar'?UI.day:today()}},delevent(id){const e=S.events.find(x=>x.id===id);confirmBox('Delete this event?',e.title+(e.google?'\nIt is also removed from your Google Calendar.':''),'Delete event',async()=>{await sync('DELETE','/events/'+id);if(e.google)S.gevents=(S.gevents||[]).filter(g=>g.google!==e.google)})},
+ newevent(){UI.modal={type:'event',date:UI.view==='calendar'?UI.day:today()}},editevent(id){const e=events().find(x=>x.id===id);if(!e||e.allDay||e.kind==='lesson')return;UI.modal={type:'event',id,title:e.title,date:e.date,start:e.start,end:e.end,synced:!!e.google}},delevent(id){const e=events().find(x=>x.id===id);if(!e)return;confirmBox('Delete this event?',e.title+(e.google?'\nIt is also removed from your Google Calendar.':''),'Delete event',async()=>{if(e.kind==='google'){await api('DELETE','/google/events/'+encodeURIComponent(e.google));S.gevents=null;return}await sync('DELETE','/events/'+id);if(e.google)S.gevents=(S.gevents||[]).filter(g=>g.google!==e.google)})},
  day(id){UI.day=id},week(n){UI.week=+n?UI.week+ +n:0},
  month(n){if(+n){const d=new Date(UI.month+'-15T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+ +n);UI.month=d.toISOString().slice(0,7)}else{UI.month=today().slice(0,7);UI.day=today()}if(linked('calendar'))fetchPart("gevents")},
  readall(){return sync('POST','/notifs/read',{})},
@@ -139,7 +139,11 @@ const F={
  ...schoolForms,...moneyForms,...whitelistForms,...roomForms,
  async med(d){const h=habits().find(x=>x.type==='med');await sync('PUT',`/habits/${h.id}/med`,{name:d.name,doses:[0,1,2,3].map(i=>d['t'+i]).filter(Boolean)});UI.modal=null;toast('Medication saved')},
  async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review,schoolwork:!!d.schoolwork};if(m.id)await sync('PUT','/tasks/'+m.id,b);else await sync('POST','/tasks',m.delegate?b:{...b,assignee:undefined});UI.modal=null;toast(m.id?'Changes saved':m.delegate?'Delegated to '+user(d.assignee).name:'Task created')},
- async event(d){const m=UI.modal,clash=events().some(e=>!e.allDay&&e.date===d.date&&e.start<d.end&&d.start<e.end);await sync('POST','/events',{...d,meet:!!d.meet,kind:m.kind||'meeting',task:m.taskId});UI.modal=null;toast(clash?'Added. It overlaps another event.':'Event added')},
+ async event(d){const m=UI.modal;if(m.id){
+  const own=S.events.find(x=>x.id===m.id),v={title:d.title,date:d.date,start:d.start,end:d.end};
+  if(own){await sync('PATCH','/events/'+m.id,v);if(own.google)S.gevents=null}else{await api('PATCH','/google/events/'+encodeURIComponent(m.id.slice(2)),v);S.gevents=null}
+  UI.modal=null;return toast('Event saved')}
+  const clash=events().some(e=>!e.allDay&&e.date===d.date&&e.start<d.end&&d.start<e.end);await sync('POST','/events',{...d,meet:!!d.meet,kind:m.kind||'meeting',task:m.taskId});UI.modal=null;toast(clash?'Added. It overlaps another event.':'Event added')},
  async note(d,f){await sync('POST','/notes',d);f.reset();toast('Note saved')},
  async res(d,f){await sync('POST','/resources',d);f.reset()},
  ask(d,f){A.ask(d.q);f.reset()},

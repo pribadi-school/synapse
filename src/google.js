@@ -96,7 +96,7 @@ module.exports = function google(config, pool) {
     const body = { summary: e.title, start: { dateTime: `${e.date}T${e.start}:00`, timeZone: 'Asia/Jakarta' }, end: { dateTime: `${e.date}T${e.end}:00`, timeZone: 'Asia/Jakarta' }, ...(meet ? { conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } } } : {}) };
     return call(userId, 'calendar', `${cal}?conferenceDataVersion=1`, { method: 'POST', body: JSON.stringify(body) });
   }
-  const moveEvent = (userId, id, e) => call(userId, 'calendar', `${cal}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ start: { dateTime: `${e.date}T${e.start}:00`, timeZone: 'Asia/Jakarta' }, end: { dateTime: `${e.date}T${e.end}:00`, timeZone: 'Asia/Jakarta' } }) });
+  const moveEvent = (userId, id, e) => call(userId, 'calendar', `${cal}/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ ...(e.title ? { summary: e.title } : {}), start: { dateTime: `${e.date}T${e.start}:00`, timeZone: 'Asia/Jakarta' }, end: { dateTime: `${e.date}T${e.end}:00`, timeZone: 'Asia/Jakarta' } }) });
   const deleteEvent = (userId, id) => call(userId, 'calendar', `${cal}/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(e => { if (e.status !== 404) throw e; });
 
   const header = (m, n) => m.payload?.headers?.find(h => h.name.toLowerCase() === n)?.value || '';

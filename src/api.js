@@ -133,11 +133,11 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   });
   r.patch('/events/:id', async (req, res) => {
     const e = await one(pool, 'SELECT * FROM events WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]) || no();
-    const n = { title: e.title, date: date(req.body.date), start: time(req.body.start, 'Start'), end: time(req.body.end, 'End') };
+    const n = { title: req.body.title === undefined ? e.title : str(req.body.title, 'Title'), date: date(req.body.date), start: time(req.body.start, 'Start'), end: time(req.body.end, 'End') };
     if (n.end <= n.start) throw new ApiError(400, 'End time must be after start time');
     const { google: link } = await slices(config, pool, req.user, ['google']);
     if (e.google_id && link.services.includes('calendar')) await google.moveEvent(req.user.id, e.google_id, n);
-    await db('UPDATE events SET day = ?, start_at = ?, end_at = ? WHERE id = ?', [n.date, n.start, n.end, e.id]);
+    await db('UPDATE events SET title = ?, day = ?, start_at = ?, end_at = ? WHERE id = ?', [n.title, n.date, n.start, n.end, e.id]);
     // a task planned at the old time follows the block
     await db('UPDATE tasks SET schedule = ? WHERE assignee_id = ? AND schedule = ? AND ? = CONCAT(\'Focus: \', title)', [n.date + ' ' + n.start, req.user.id, e.day + ' ' + e.start_at.slice(0, 5), e.title]);
     send(req, res, 'events', 'tasks');
@@ -148,6 +148,15 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
     if (e.google_id && link.services.includes('calendar')) await google.deleteEvent(req.user.id, e.google_id);
     await db('DELETE FROM events WHERE id = ?', [e.id]); send(req, res, 'events');
   });
+
+  // Entries made in Google Calendar itself. The person's own token is used, so only their calendar can change.
+  r.patch('/google/events/:id', async (req, res) => {
+    const b = req.body, n = { title: str(b.title, 'Title'), date: date(b.date), start: time(b.start, 'Start'), end: time(b.end, 'End') };
+    if (n.end <= n.start) throw new ApiError(400, 'End time must be after start time');
+    await google.moveEvent(req.user.id, str(req.params.id, 'Event', 1024), n);
+    res.json({ ok: true });
+  });
+  r.delete('/google/events/:id', async (req, res) => { await google.deleteEvent(req.user.id, str(req.params.id, 'Event', 1024)); res.json({ ok: true }); });
 
   /* ---------- reading ---------- */
   const COVER = ['#5a6bc4', '#b4685a', '#4d7f6b', '#9a7a3f', '#7a5a99'];

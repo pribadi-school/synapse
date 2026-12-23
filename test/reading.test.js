@@ -85,3 +85,11 @@ test('a room is about a book; a shared highlight can be answered', async () => {
   assert.ok((await b('GET', '/api/rooms/shared/bk1')).body.shared.every(x => x.roomId !== hidden), 'private rooms stay private');
   assert.equal((await a('DELETE', `/api/rooms/${id}/posts/${post.id}`)).body.room.posts.length, 0);
 });
+
+test('a planner event can be renamed and moved by its owner only', async () => {
+  const a = await app.as('teacher'), b = await app.as('andi');
+  const made = (await a('POST', '/api/events', { title: 'Old', date: '2026-12-23', start: '09:00', end: '10:00' })).body.events.find(e => e.title === 'Old');
+  assert.equal((await b('PATCH', '/api/events/' + made.id, { title: 'No', date: '2026-12-23', start: '09:00', end: '10:00' })).status, 404);
+  const after = (await a('PATCH', '/api/events/' + made.id, { title: 'New', date: '2026-12-24', start: '11:00', end: '12:00' })).body.events.find(e => e.id === made.id);
+  assert.deepEqual([after.title, after.date, after.start, after.end], ['New', '2026-12-24', '11:00', '12:00']);
+});

@@ -79,6 +79,7 @@ async function moveEvent(id,date,start){
  /* keyboard: arrow keys move a focused entry by half an hour or a day */
  document.addEventListener('keydown',ev=>{
   if(DRAG.on&&ev.key==='Escape'){ev.stopImmediatePropagation();return end(false)}
+  if((ev.key==='Enter'||ev.key===' ')&&ev.target.matches?.('.week .ev[data-act]')){ev.preventDefault();return ev.target.click()}
   const el=ev.target.closest?.('[data-drag]'),step={ArrowUp:[0,-30],ArrowDown:[0,30],ArrowLeft:[-1,0],ArrowRight:[1,0]}[ev.key];
   if(!el||!step)return;const e=S.events.find(x=>x.id===el.dataset.drag);if(!e)return;ev.preventDefault();
   const dur=mins(e.end)-mins(e.start),s=step[1]?Math.max(420,Math.min(1020-dur,mins(e.start)+step[1])):mins(e.start);
