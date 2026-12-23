@@ -30,6 +30,8 @@ async function imageData(zip,path){
  const f=zip.file(path),type=MIME[path.split('.').pop().toLowerCase()];
  return f&&type?`data:${type};base64,${await f.async('base64')}`:null;
 }
+/* the two standard ways of scrambling embedded fonts: they do not lock the text, and the reader does not use the fonts */
+const FONT_SCRAMBLE=['http://www.idpf.org/2008/embedding','http://ns.adobe.com/pdf/enc#RC'];
 async function openBook(buffer){
  if(!window.DecompressionStream)throw Error('This browser is too old to open e-books. Please update it.');
  const zip=await unzip(buffer);
@@ -37,7 +39,7 @@ async function openBook(buffer){
  const root=all(xml(await read('META-INF/container.xml')),'rootfile')[0]?.getAttribute('full-path');
  if(!root)throw Error('This file is not a complete EPUB.');
  const enc=zip.file('META-INF/encryption.xml');
- if(enc&&all(xml(await enc.async('string')),'EncryptionMethod').some(e=>!/obfuscation|font/i.test(e.getAttribute('Algorithm')||'')))throw Error('This book is copy-protected, so it cannot be opened here.');
+ if(enc&&all(xml(await enc.async('string')),'EncryptionMethod').some(e=>!FONT_SCRAMBLE.includes(e.getAttribute('Algorithm'))))throw Error('This book is copy-protected, so it cannot be opened here.');
  const opf=xml(await read(root)),meta=n=>all(opf,n)[0]?.textContent.trim();
  const items={};all(opf,'item').forEach(i=>items[i.getAttribute('id')]={path:zipPath(root,i.getAttribute('href')),type:i.getAttribute('media-type'),props:i.getAttribute('properties')||''});
  const spine=all(opf,'itemref').map(r=>items[r.getAttribute('idref')]).filter(Boolean).map(i=>i.path);
