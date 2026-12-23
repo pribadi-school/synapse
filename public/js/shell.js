@@ -68,6 +68,9 @@ const still=()=>prefs().motion==='off'||matchMedia('(prefers-reduced-motion: red
 const touch=matchMedia('(hover: none) and (pointer: coarse)');
 let resting;
 document.addEventListener('scroll',()=>{if(!touch.matches)return;document.documentElement.dataset.moving='';clearTimeout(resting);resting=setTimeout(()=>delete document.documentElement.dataset.moving,200)},{capture:true,passive:true});
+/* Phones: the bottom bar pulls in while the page is scrolled and springs back once it stops. */
+let settled;
+document.addEventListener('scroll',e=>{if(e.target.id!=='scroll')return;document.documentElement.dataset.scrolling='';clearTimeout(settled);settled=setTimeout(()=>delete document.documentElement.dataset.scrolling,450)},{capture:true,passive:true});
 const parts=el=>{const m=el.textContent.match(/^([\d.]+)(.*)$/);return m?[+m[1],m[2]]:null};
 function tween(el,from,to,suf,delay=0){
  const dec=String(to).includes('.')?1:0;let last,t0;

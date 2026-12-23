@@ -154,6 +154,14 @@ body{background:#1d2250}
  .sun{width:80px;height:80px;left:auto;right:6%}.sun.dusk{left:auto}.sun .disc{inset:14px}.moon{width:60px;left:auto;right:8%;top:130px}
  .dock{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));height:76px;z-index:35;filter:drop-shadow(0 10px 18px rgb(10 12 45/.28))}
  .dock-bg{position:absolute;inset:0;overflow:hidden;border-radius:24px}
+ .dock{transform-origin:50% 100%;transition:transform .55s cubic-bezier(.34,1.45,.5,1)}
+ .dock>button{transition:color .25s}
+ [data-scrolling] .dock{transform:translateY(4px) scale(.66);transition-duration:.35s;transition-timing-function:cubic-bezier(.3,.9,.3,1)}
+ [data-scrolling] .dock>button{color:transparent}
+ [data-scrolling] .dock>button i{color:var(--muted)}
+ .dock-bg{transition:border-radius .35s}[data-scrolling] .dock-bg{border-radius:38px}
+ [data-motion="off"] .dock{transition:none}
+ @media(prefers-reduced-motion:reduce){.dock{transition:none}}
  .slide{position:absolute;top:0;bottom:0;display:flex;width:calc(200% + 112px);left:calc((var(--i) + .5)*20% - 100% - 56px);transition:left .55s cubic-bezier(.45,1.25,.4,1)}
  .slide i{flex:1;background:var(--surface)}
  .slide svg{flex:none;fill:var(--surface);margin:0 -.5px}
