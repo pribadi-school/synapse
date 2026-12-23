@@ -17,7 +17,7 @@ function localPath(v, base) {
 function createApp(config, pool) {
   const app = express(), sessions = require('./session')(config, pool), google = require('./google')(config, pool), weather = require('./weather')(config);
   app.disable('x-powered-by'); app.set('trust proxy', config.production ? 1 : false); app.set('query parser', 'simple');
-  const csp = `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; font-src 'self'; connect-src 'self'; media-src blob:; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
+  const csp = `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com; font-src 'self'; connect-src 'self'; media-src 'self' blob:; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`;
   app.use((req, res, next) => {
     res.set({ 'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()', 'Cross-Origin-Opener-Policy': 'same-origin' });
     if (config.production) res.set('Strict-Transport-Security', 'max-age=31536000');

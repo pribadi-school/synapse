@@ -10,7 +10,8 @@ function colors(){const p=prefs();if(p.custom)return p.custom;const d=tone()==='
 const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
 function theme(){
  const p=prefs(),r=document.documentElement,[a,b,c,bg]=colors(),look=tone(),dark=look==='dark';
- r.dataset.look=look;r.dataset.motion=p.motion;r.dataset.sky=['night','dusk'].includes(shownPeriod())?'dark':'light';
+ r.dataset.look=look;r.dataset.motion=p.motion;try{localStorage.setItem('calm',p.motion==='off'?'1':'')}catch{}
+ r.dataset.sky=['night','dusk'].includes(shownPeriod())?'dark':'light';
  /* a custom tint is pushed light or dark so text on the glass stays readable */
  const tint=p.custom?(dark?`color-mix(in srgb,${bg} 16%,#141630)`:lum(bg)<.6?`color-mix(in srgb,${bg} 16%,#fff)`:bg):bg;
  const primary=p.custom&&dark&&lum(a)<.2?`color-mix(in srgb,${a} 55%,#fff)`:a;
@@ -20,7 +21,7 @@ function shell(){
  const p=prefs(),mg=UI.ws==='management';
  const unread=S.notifs.filter(n=>!n.read).length,newd=myTasks().filter(t=>t.status==='assigned'&&t.assignee===S.me.id).length;
  return`<div class="app ${p.mini?'mini':''} ${UI.open?'open':''}">
- <nav class="side" aria-label="Main"><div class="brand"><span class="mark"><img src="/img/emblem.png" alt=""></span><span class="lbl"><b>Pribadi Synapse</b><br><span class="small muted">Pribadi Depok School</span></span></div>
+ <nav class="side" aria-label="Main"><div class="brand"><span class="mark"><img src="/img/logo.svg" alt=""></span><span class="lbl"><b>Pribadi Synapse</b><br><span class="small muted">Pribadi Depok School</span></span></div>
  ${canManage()?`<div class="switch ${mg?'mgmt':''}"><span></span><button class="${mg?'':'on'}" data-act="ws" data-id="personal">Personal</button><button class="${mg?'on':''}" data-act="ws" data-id="management">Management</button></div>`:''}
  <div class="nav">${navFor().map(([g,items])=>`<p>${g}</p>${items.map(([id,l,i])=>`<button class="${UI.view===id?'on':''}" data-act="nav" data-id="${id}" title="${l}" data-key="${id}">${ic(i,UI.view===id)}<span class="lbl">${l}</span>${id==='inbox'&&newd?`<span class="n">${newd}</span>`:''}</button>`).join('')}`).join('')}</div></nav>
  <div class="main"><header class="top"><button class="ib" data-act="mini" aria-label="Collapse sidebar">${ic('sidebar-simple')}</button>
