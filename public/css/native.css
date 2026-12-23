@@ -76,6 +76,8 @@ header.top{padding-top:calc(10px + env(safe-area-inset-top))}
 @supports(-webkit-touch-callout:none){
  @media(display-mode:standalone){
   html,body,#root{height:100vh}
+  /* iOS softens a band just under the clock; keep the buttons clear of it */
+  header.top{padding-top:calc(env(safe-area-inset-top) + 34px)}
   /* the clock is drawn in white, so give it shade over a light book page */
   .reader::before{content:"";position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:rgb(0 0 0/.42);z-index:7;pointer-events:none}
  }
