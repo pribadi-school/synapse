@@ -4,7 +4,7 @@ function dockGroups(){
  const g=[
   {id:'home',label:'Home',icon:'house',views:['overview']},
   {id:'work',label:'Work',icon:'check-circle',items:items(NAV,['apps','tasks','timetable','planner','calendar','inbox','gmail','drive','projects',...(canWhitelist()?['whitelist']:[])])},
-  {id:'growth',label:'Growth',icon:'plant',items:items(NAV,['habits','breathe','targets','reading','quran','money','journal','resources','garden'])},
+  {id:'growth',label:'Growth',icon:'plant',items:items(NAV,['habits','breathe','targets','reading','quran','brain','money','journal','resources','garden'])},
   canManage()?{id:'manage',label:'Manage',icon:'squares-four',items:MNAV[0][1]}:{id:'assist',label:'Assistant',icon:'sparkle',items:items(NAV,['assistant','capture'])},
   {id:'more',label:'More',icon:'dots-three-circle',items:[...items(NAV,canManage()?['card','music','assistant','capture','notifications','settings']:['card','music','notifications','settings']),...(S.me.admin?ANAV[0][1]:[])]}];
  return g;

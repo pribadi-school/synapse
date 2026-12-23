@@ -62,7 +62,7 @@ function need(){
 }
 
 const A={
- ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...roomActions,...peopleActions,...saving(quranActions,Tahfiz),
+ ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...roomActions,...peopleActions,...saving(quranActions,Tahfiz),...saving(brainActions,Brain),...saving(boardActions,Brain),
  account(){UI.account=!UI.account},
  nav(id){UI.room=null;S.room=null;if(id==='reading'){S.rooms=null;S.library=null}UI.account=false;UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
@@ -209,6 +209,7 @@ document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k
  if(k==='color'){const c=[...colors()];c[el.dataset.id]=el.value;prefs().custom=c;savePrefs()}
  render()});
 document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=el.dataset.id,v=el.value;
+ if(k?.startsWith('tb:')){brainDo(k.slice(3),el);return render()}
  if(k?.startsWith('tq:')){quranDo(k.slice(3),el);return render()}
  if(k==='rmpriv'){UI.modal.priv=el.checked;render();return}
  if(el.dataset.input==='vol')return savePrefs();

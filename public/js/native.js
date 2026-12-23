@@ -69,7 +69,7 @@ addEventListener('load',()=>setTimeout(newVersion,5e3));
  const put=y=>{spot.style.transform=`translateY(${y}px) rotate(${y*3}deg)`;spot.style.opacity=Math.min(1,y/50)};
  const rest=()=>{spot.classList.add('settle');spot.classList.remove('ready','busy');spot.style.transform='';spot.style.opacity=0};
  /* only from the very top of the page, and never from something that scrolls or drags by itself */
- const free=t=>{const sc=document.getElementById('scroll');if(!sc||!sc.contains(t)||sc.scrollTop>0||layered()&&!UI.room||DRAG.on||t.closest('[data-drag],input[type=range]'))return false;
+ const free=t=>{const sc=document.getElementById('scroll');if(!sc||!sc.contains(t)||sc.scrollTop>0||layered()&&!UI.room||DRAG.on||t.closest('[data-drag],input[type=range],.c3host,.bd2'))return false;
   for(let n=t;n&&n!==sc;n=n.parentElement)if(n.scrollTop>0)return false;return true};
  document.addEventListener('touchstart',e=>{from=!busy&&e.touches.length===1&&free(e.target)?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;pulled=0},{passive:true});
  document.addEventListener('touchmove',e=>{

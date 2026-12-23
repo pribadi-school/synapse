@@ -363,6 +363,7 @@ module.exports = function api(config, pool, { sessions, google, weather, push })
   require('./rooms').mount(r, { pool });
   push.mount(r);
   require('./private').mount(r, { pool, config });
+  require('./brain').mount(r, { pool });
   require('./library').mount(r, { pool, config, audit: (...a) => audit(...a) });
   require('./whitelist').mount(r, { pool, config, audit: (...a) => audit(...a) });
   const audit = (req, action, detail) => db('INSERT INTO audit (user_id, action, detail) VALUES (?,?,?)', [req.user.id, action, String(detail).slice(0, 300)]);
