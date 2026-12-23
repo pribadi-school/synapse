@@ -21,6 +21,16 @@ bash ~/repositories/synapse/scripts/deploy.sh
 
 If the Workspace administrator restricts third-party apps, also allow the client ID under Admin console → Security → API controls.
 
+## Google weather forecast (optional)
+
+The dashboard uses Open-Meteo until a Google key is set, and falls back to it if Google fails.
+
+1. In the same Google Cloud project, enable billing (Google requires it, with a free monthly allowance) and enable **Weather API**.
+2. **APIs & Services → Credentials → Create credentials → API key.** Under *API restrictions*, allow only Weather API.
+3. In `.env`, set `GOOGLE_WEATHER_KEY=` to that key, then run the update command.
+
+For Indonesia, Google allows this data for internal use only: keep it on signed-in staff pages.
+
 ## First steps as administrator
 
 1. **People:** set roles. Give principals and the head of school *School leadership*.

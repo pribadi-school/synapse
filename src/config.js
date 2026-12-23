@@ -43,6 +43,8 @@ function loadConfig(env = process.env) {
       revoke: 'https://oauth2.googleapis.com/revoke', jwks: 'https://www.googleapis.com/oauth2/v3/certs', api: 'https://www.googleapis.com', gmail: 'https://gmail.googleapis.com', tasks: 'https://tasks.googleapis.com',
     },
     weatherUrl: env.WEATHER_URL ?? 'https://api.open-meteo.com/v1/forecast',
+    googleWeatherKey: env.GOOGLE_WEATHER_KEY || '',
+    googleWeatherUrl: 'https://weather.googleapis.com/v1',
   };
 }
 module.exports = { loadConfig };

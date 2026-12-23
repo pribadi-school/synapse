@@ -109,7 +109,7 @@ function hero(){
   ${W?`<div class="panel weather">
    <div class="now" data-key="now-${day}-${w}-${night}">${wxIcon(w,night&&!day,68)}<div><b class="temp">${day?wd.hi:W.now.temp}°</b></div><div class="grow"><b>${wxName(w,night&&!day)}</b><br><span class="small muted">High ${wd.hi}°, low ${wd.lo}°<br>${wd.rain}% chance of rain</span></div></div>
    <div class="days">${W.days.map((d,i)=>`<button class="${i===day&&!UI.wx?'on':''}" data-act="wxday" data-id="${i}" aria-label="${fmt(d.date)}: ${WX[d.kind]}"><span>${i?fmt(d.date).slice(0,3):'Today'}</span>${wxIcon(d.kind,false,30)}<b>${d.hi}°</b></button>`).join('')}</div>
-   <span class="small muted">Depok forecast by Open-Meteo</span>
+   <span class="small muted">${W.source==='google'?'Depok forecast. Source: Includes weather data from Google.':'Depok forecast by Open-Meteo'}</span>
   </div>`:''}
  </div>
  <div class="preview"><button class="pill" data-act="preview" aria-expanded="${!!UI.preview}">${ic('sliders-horizontal')} Preview sky</button>
