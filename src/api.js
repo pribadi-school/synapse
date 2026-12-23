@@ -208,7 +208,7 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
     send(req, res, 'progress');
   });
   r.post('/targets/ack', async (req, res) => { await db('INSERT IGNORE INTO target_acks (user_id, week) VALUES (?,?)', [req.user.id, weekStart(today())]); send(req, res, 'progress'); });
-  const leader = async (req, res, next) => { if (req.user.role !== 'leader') throw new ApiError(403, 'Only school leadership can change the catalog'); next(); };
+  const leader = async (req, res, next) => { if (!(await org(req)).leader) throw new ApiError(403, 'Only school leadership can change the catalog'); next(); };
   r.post('/targets', leader, async (req, res) => { const b = req.body; await db('INSERT INTO targets (id, name, target, unit, official, sort) VALUES (?,?,?,?,?,100)', [newId(), str(b.name, 'Activity', 120), int(b.target, 'Weekly target', 1, 100000), str(b.unit, 'Unit', 30), b.official ? 1 : 0]); send(req, res, 'targets', 'progress'); });
   r.patch('/targets/:id', leader, async (req, res) => { await db('UPDATE targets SET target = ? WHERE id = ?', [int(req.body.target, 'Weekly target', 1, 100000), req.params.id]); send(req, res, 'targets', 'progress'); });
   r.delete('/targets/:id', leader, async (req, res) => { await db('DELETE FROM targets WHERE id = ?', [req.params.id]); send(req, res, 'targets', 'progress'); });

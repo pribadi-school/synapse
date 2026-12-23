@@ -28,7 +28,8 @@ test('delegate, acknowledge, submit, return, approve', async () => {
 test('people can only delegate inside their team', async () => {
   const base = { title: 'X', due: today(), hours: 1 };
   assert.equal((await (await s.as('teacher'))('POST', '/api/tasks', { ...base, assignee: 'andi' })).status, 403);
-  assert.equal((await (await s.as('div'))('POST', '/api/tasks', { ...base, assignee: 'teacher' })).status, 403);
+  assert.equal((await (await s.as('gc'))('POST', '/api/tasks', { ...base, assignee: 'andi' })).status, 403, 'a unit head stays inside the unit');
+  assert.equal((await (await s.as('div'))('POST', '/api/tasks', { ...base, assignee: 'teacher' })).status, 200, 'an administrator works like leadership');
   assert.equal((await (await s.as('div'))('POST', '/api/tasks', { ...base, assignee: 'arif' })).status, 200);
 });
 test('bad input is refused with a clear message', async () => {

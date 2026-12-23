@@ -57,3 +57,11 @@ test('reading preferences are kept and checked', async () => {
   assert.deepEqual([reader.turn, reader.font, reader.bg, reader.justify, reader.line], ['scroll', 'georgia', '#102030', true, 'normal']);
   assert.equal((await ani('PUT', '/api/prefs', { reader: { turn: 'spin' } })).status, 400);
 });
+test('an administrator who is a teacher gets the Management section', async () => {
+  const ani = await signIn('ani');
+  assert.equal((await state(ani)).perms.manage, false);
+  await s.pool.query("UPDATE users SET is_admin = 1, role = 'teacher' WHERE email = 'ani@pribadidepok.sch.id'");
+  const after = await state(ani);
+  assert.deepEqual([after.perms.manage, after.perms.leader, after.me.role], [true, true, 'teacher']);
+  assert.ok(after.perms.team.length > 0);
+});

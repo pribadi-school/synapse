@@ -1,5 +1,5 @@
 'use strict';
-// Who can see whom. Leaders see everyone; a unit head sees the people in that unit and every unit below it.
+// Who can see whom. Leaders and Synapse administrators see everyone; a unit head sees the people in that unit and every unit below it.
 const { rows } = require('./db');
 
 async function loadOrg(db, user) {
@@ -13,7 +13,7 @@ async function loadOrg(db, user) {
   for (const p of people) { const u = by.get(p.unit_id); if (p.is_head) u.heads.push(p.user_id); if (p.is_member) u.members.push(p.user_id); }
   for (const l of links) by.get(l.unit_id).links.push(l.link_id);
 
-  const leader = user.role === 'leader';
+  const leader = user.role === 'leader' || !!user.is_admin;
   const headed = new Set(units.filter(u => u.heads.includes(user.id)).map(u => u.id));
   for (let n = -1; n !== headed.size;) { n = headed.size; for (const u of units) if (headed.has(u.parent)) headed.add(u.id); }
   const scope = leader ? units : units.filter(u => headed.has(u.id));
