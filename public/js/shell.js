@@ -68,9 +68,13 @@ const still=()=>prefs().motion==='off'||matchMedia('(prefers-reduced-motion: red
 const touch=matchMedia('(hover: none) and (pointer: coarse)');
 let resting;
 document.addEventListener('scroll',()=>{if(!touch.matches)return;document.documentElement.dataset.moving='';clearTimeout(resting);resting=setTimeout(()=>delete document.documentElement.dataset.moving,200)},{capture:true,passive:true});
-/* Phones: the bottom bar pulls in while the page is scrolled and springs back once it stops. */
-let settled;
-document.addEventListener('scroll',e=>{if(e.target.id!=='scroll')return;document.documentElement.dataset.scrolling='';clearTimeout(settled);settled=setTimeout(()=>delete document.documentElement.dataset.scrolling,450)},{capture:true,passive:true});
+/* Phones: the bottom bar pulls in while you scroll down, and comes back when you scroll up or reach the top.
+   The mark only moves after a few pixels of travel, so a trembling finger does not make the bar flicker. */
+let mark=0;
+document.addEventListener('scroll',e=>{const el=e.target;if(el.id!=='scroll')return;
+ const top=Math.max(0,Math.min(el.scrollTop,el.scrollHeight-el.clientHeight)),root=document.documentElement; // the clamp ignores the rubber-band at either end
+ if(top<=10)delete root.dataset.scrolling;else if(top-mark>8)root.dataset.scrolling='';else if(mark-top>8)delete root.dataset.scrolling;else return;
+ mark=top},{capture:true,passive:true});
 const parts=el=>{const m=el.textContent.match(/^([\d.]+)(.*)$/);return m?[+m[1],m[2]]:null};
 function tween(el,from,to,suf,delay=0){
  const dec=String(to).includes('.')?1:0;let last,t0;
