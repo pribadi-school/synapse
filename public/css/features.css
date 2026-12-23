@@ -195,3 +195,35 @@ details.more>summary{cursor:pointer;font-weight:600;padding:6px 0}
 [data-motion="off"] .liq,[data-motion="off"] .liq i{animation:none}
 @media(prefers-reduced-motion:reduce){.liq,.liq i{animation:none}}
 div.f>.small{display:block;font-weight:400}
+
+/* Qur'an Tahfiz */
+.qar{display:block;font-family:'Amiri Quran','Amiri',serif;font-size:28px;line-height:2.3;text-align:right;overflow-wrap:anywhere}
+.qar.qsmall{font-size:20px;line-height:2}
+.qhint{opacity:.85;letter-spacing:0;word-spacing:.35em}
+.qgap{opacity:.45}
+.qbasmala .qar{text-align:center}
+.qayah{border-top:1px solid var(--line);padding:12px 0}
+.qayah.weak{border-inline-start:3px solid #c0405a;padding-inline-start:12px}
+.qform{align-items:flex-end;gap:10px;margin:10px 0}
+.qhero{display:flex;align-items:center;gap:16px;margin-bottom:8px}
+.qhero div{display:flex;flex-direction:column}
+.qbig{font-size:28px}
+.qjuz{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
+.qjuz div{border:1px solid var(--line);border-radius:12px;padding:8px 0;text-align:center;background:linear-gradient(to top,color-mix(in srgb,var(--primary) 38%,transparent) var(--v),transparent var(--v))}
+.qjuz b{display:block}.qjuz span{font-size:11px;opacity:.75}
+.qdue{display:flex;gap:12px;align-items:center;text-align:left;width:100%;font-size:inherit;color:inherit}
+.qdue i{font-size:28px}
+.qprompt{padding:10px 0}
+.qopts{display:grid;gap:10px;margin:8px 0 14px}
+.qopts.word{grid-template-columns:repeat(2,1fr)}
+.qopt{border:1px solid var(--line);border-radius:14px;background:transparent;color:inherit;padding:8px 16px;cursor:pointer;min-height:56px}
+.qopts.word .qopt .qar{text-align:center}
+.qopt:hover:not(:disabled){border-color:var(--primary)}
+.qopt.right{border-color:#2f9e63;background:color-mix(in srgb,#2f9e63 22%,transparent)}
+.qopt.wrong{border-color:#c0405a;background:color-mix(in srgb,#c0405a 20%,transparent)}
+.qopt.dim{opacity:.55}
+.qopt:disabled{cursor:default}
+.qname{flex:1 1 170px;min-width:170px}
+.sheet-grid .due{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:11px}
+.qayah>.row.between{flex-wrap:wrap;gap:6px}
+.qayah .btn{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:6px 10px;font-size:12.5px}

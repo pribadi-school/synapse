@@ -62,7 +62,7 @@ function need(){
 }
 
 const A={
- ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...roomActions,...peopleActions,
+ ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...roomActions,...peopleActions,...saving(quranActions,Tahfiz),
  account(){UI.account=!UI.account},
  nav(id){UI.room=null;S.room=null;if(id==='reading'){S.rooms=null;S.library=null}UI.account=false;UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
@@ -139,7 +139,7 @@ async function coverOf(file){
 /* forms: a returned promise keeps the form locked until the server has answered */
 const F={
  async announce(d){const j=await api('POST','/announcements',{text:d.text,level:d.level,teachers:!!d.teachers});UI.modal=null;toast(`Sent to ${j.sent} ${j.sent===1?'person':'people'}`)},
- ...schoolForms,...moneyForms,...whitelistForms,...roomForms,...peopleForms,
+ ...schoolForms,...moneyForms,...whitelistForms,...roomForms,...peopleForms,...saving(quranForms,Tahfiz),
  async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review,schoolwork:!!d.schoolwork,together:!!d.together},to=chosenFrom(d,'u'),mates=chosenFrom(d,'c');
   if(m.delegate&&!m.id){if(!to.length)return toast('Choose at least one person');b.assignees=to}
   // names that have not loaded yet must not be read as "nobody"
@@ -209,6 +209,7 @@ document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k
  if(k==='color'){const c=[...colors()];c[el.dataset.id]=el.value;prefs().custom=c;savePrefs()}
  render()});
 document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=el.dataset.id,v=el.value;
+ if(k?.startsWith('tq:')){quranDo(k.slice(3),el);return render()}
  if(k==='rmpriv'){UI.modal.priv=el.checked;render();return}
  if(el.dataset.input==='vol')return savePrefs();
  if(el.dataset.file){
@@ -267,6 +268,7 @@ async function boot(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy()&&Date.now()-lastSync>3e4)refresh()});
  addEventListener('resize',()=>{if(columns()!==lastCols){lastCols=columns();render()}});
  Push.start().catch(()=>{});
+ Tahfiz.load();
  /* swipe across the day to move to the next or the previous one */
  let sw=null;
  document.addEventListener('touchstart',e=>{const p=e.touches[0];sw=e.touches.length===1&&e.target.closest('.p-day')?{x:p.clientX,y:p.clientY}:null},{passive:true});
