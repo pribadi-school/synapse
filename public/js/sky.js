@@ -115,7 +115,7 @@ function hero(){
   </div>
   ${W?`<div class="weather">
    <div class="now" data-key="now-${w}-${night}">${wxIcon(w,night,68)}<div><b class="temp">${W.now.temp}°</b></div><div class="grow"><b>${wxName(w,night)}</b></div></div>
-   <span class="small muted">${W.source==='google'?'Source: Includes weather data from Google.':'Weather by Open-Meteo'}</span>
+   ${W.source==='google'?'<span class="small muted">Source: Includes weather data from Google.</span>':''}
   </div>`:''}
  </div>
  <div class="preview"><button class="pill" data-act="preview" aria-expanded="${!!UI.preview}">${ic('sliders-horizontal')} Preview sky</button>
