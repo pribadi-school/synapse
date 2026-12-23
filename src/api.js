@@ -255,6 +255,19 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
 
   require('./school').mount(r, { pool, config, org, send });
 
+  /* ---------- announcements: from leadership and administrators, to one school level or everyone ---------- */
+  r.post('/announcements', async (req, res) => {
+    if (!(await org(req)).leader) throw new ApiError(403, 'Only school leadership and administrators can send announcements');
+    const text = str(req.body.text, 'Announcement', 300), level = pick(req.body.level, 'Level', ['all', 'sd', 'smpsma']), teachers = !!req.body.teachers;
+    const people = await db(`SELECT id FROM users WHERE status = 'active' AND id <> ?${level === 'all' ? '' : ' AND level = ?'}${teachers ? " AND role IN ('teacher', 'counselor')" : ''}`, [req.user.id, ...(level === 'all' ? [] : [level])]);
+    if (!people.length) throw new ApiError(400, 'Nobody matches. Set people\'s school level on the People page first.');
+    const to = { all: teachers ? 'all teachers' : 'everyone', sd: teachers ? 'SD teachers' : 'SD', smpsma: teachers ? 'SMP–SMA teachers' : 'SMP–SMA' }[level];
+    const body = `Announcement for ${to} from ${req.user.name}: ${text}`.slice(0, 400);
+    await db('INSERT INTO notifs (id, user_id, body) VALUES ?', [people.map(p => [newId(), p.id, body])]);
+    await audit(req, 'announce', `${to} (${people.length}): ${text.slice(0, 80)}`);
+    res.json({ sent: people.length });
+  });
+
   /* ---------- organization ---------- */
   const ORG = ['units', 'users', 'perms', 'tasks'];
   const configure = async (req, res, next) => { req.org = await org(req); if (!req.org.canConfigure) throw new ApiError(403, 'Only school leadership can change the structure'); next(); };

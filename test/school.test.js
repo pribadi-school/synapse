@@ -65,3 +65,14 @@ test('an administrator who is a teacher gets the Management section', async () =
   assert.deepEqual([after.perms.manage, after.perms.leader, after.me.role], [true, true, 'teacher']);
   assert.ok(after.perms.team.length > 0);
 });
+test('an announcement reaches only the chosen school level', async () => {
+  const boss = await signIn('boss'), sd = await signIn('sdteach'), smp = await signIn('smpteach');
+  const ids = { sd: (await state(sd)).me.id, smp: (await state(smp)).me.id };
+  assert.equal((await boss('PATCH', '/api/admin/people/' + ids.sd, { level: 'sd' })).status, 200);
+  await boss('PATCH', '/api/admin/people/' + ids.smp, { level: 'smpsma' });
+  assert.equal((await sd('POST', '/api/announcements', { text: 'x', level: 'all' })).status, 403);
+  const r = await boss('POST', '/api/announcements', { text: 'Upacara besok', level: 'sd' });
+  assert.equal(r.body.sent, 1);
+  assert.ok((await state(sd)).notifs.some(n => n.text.includes('Upacara besok')));
+  assert.ok(!(await state(smp)).notifs.some(n => n.text.includes('Upacara besok')));
+});

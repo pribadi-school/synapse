@@ -9,7 +9,7 @@ module.exports = (r, config, pool, { audit }) => {
   const admin = (req, res, next) => { if (!req.user.is_admin) throw new ApiError(403, 'Administrators only'); next(); };
   const overview = async (req, res, extra = {}) => res.json({
     admin: {
-      people: (await rows(pool, 'SELECT id, name, email, title, role, is_admin, status, last_login_at AS seen FROM users ORDER BY name')).map(u => ({ ...u, is_admin: !!u.is_admin })),
+      people: (await rows(pool, 'SELECT id, name, email, title, role, level, is_admin, status, last_login_at AS seen FROM users ORDER BY name')).map(u => ({ ...u, is_admin: !!u.is_admin })),
       apps: (await rows(pool, 'SELECT a.*, c.client_id, c.redirect_uri FROM apps a LEFT JOIN oauth_clients c ON c.app_id = a.id ORDER BY a.sort, a.name')).map(a => ({ ...a, active: !!a.active })),
       log: await rows(pool, "SELECT a.action, a.detail, a.created_at AS at, COALESCE(u.name, 'Former member') AS who FROM audit a LEFT JOIN users u ON u.id = a.user_id WHERE a.action NOT IN ('open','sso') ORDER BY a.id DESC LIMIT 20"),
     }, ...extra,
@@ -20,6 +20,7 @@ module.exports = (r, config, pool, { audit }) => {
     const b = req.body, set = {};
     if ('title' in b) set.title = str(b.title, 'Position', 150, false);
     if ('role' in b) set.role = pick(b.role, 'Role', ROLES);
+    if ('level' in b) set.level = b.level === '' ? '' : pick(b.level, 'Level', ['sd', 'smpsma']);
     if ('status' in b) set.status = pick(b.status, 'Status', ['active', 'suspended']);
     if ('admin' in b) set.is_admin = b.admin ? 1 : 0;
     if (u.id === req.user.id && (set.status === 'suspended' || set.is_admin === 0)) throw new ApiError(400, 'You cannot remove your own access');

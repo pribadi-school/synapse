@@ -138,3 +138,6 @@ button.track:hover{transform:translateY(-2px)}button.track.on{box-shadow:inset 0
  .reader header,.reader footer{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--rb)}
  [data-moving] :is(.skylayer,.page) *{animation-play-state:paused!important}
 }
+
+/* The general text-field rule would otherwise stretch tick boxes to full width. */
+input[type=checkbox]{width:17px!important}

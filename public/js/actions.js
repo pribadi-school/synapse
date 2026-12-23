@@ -64,7 +64,7 @@ const A={
  nav(id){UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
  dock(id){if(id==='home'){UI.sub=null;A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
- scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},wxday(id){UI.wxDay=+id;UI.wx=null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},
+ scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},wxday(id){UI.wxDay=+id;UI.wx=null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},plevel(id){UI.plevel=id},announce(){UI.modal={type:'announce'}},person(id){UI.modal={type:'person',id}},
  widgets(){UI.modal={type:'widgets'}},wtoggle(id){const w=prefs().widgets;w[id]=w[id]===false;savePrefs()},
  fav(id){prefs().favs[id]=!prefs().favs[id];savePrefs()},
  async signout(){Music.stop();Reader.close();flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
@@ -132,6 +132,7 @@ async function coverOf(file){
 
 /* forms: a returned promise keeps the form locked until the server has answered */
 const F={
+ async announce(d){const j=await api('POST','/announcements',{text:d.text,level:d.level,teachers:!!d.teachers});UI.modal=null;toast(`Sent to ${j.sent} ${j.sent===1?'person':'people'}`)},
  ...schoolForms,...moneyForms,
  async med(d){const h=habits().find(x=>x.type==='med');await sync('PUT',`/habits/${h.id}/med`,{name:d.name,doses:[0,1,2,3].map(i=>d['t'+i]).filter(Boolean)});UI.modal=null;toast('Medication saved')},
  async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review};if(m.id)await sync('PUT','/tasks/'+m.id,b);else await sync('POST','/tasks',m.delegate?b:{...b,assignee:undefined});UI.modal=null;toast(m.id?'Changes saved':m.delegate?'Delegated to '+user(d.assignee).name:'Task created')},
@@ -208,7 +209,7 @@ document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=
   tgt:()=>sync('PATCH','/targets/'+id,{target:+v}),uname:()=>unitPatch({name:v}),
   uparent:()=>unitPatch({parent:v||null}).then(()=>toast('Reporting line updated')).catch(x=>{el.value=el.dataset.v;throw x}),
   ulink:()=>{if(v){el.value='';return unitPatch({link:v})}},
-  ptitle:()=>adminDo('PATCH','/people/'+id,{title:v}),prole:()=>adminDo('PATCH','/people/'+id,{role:v}).then(()=>toast('Role updated')).catch(x=>{el.value=el.dataset.v;throw x})};
+  ptitle:()=>adminDo('PATCH','/people/'+id,{title:v}),plevelset:()=>adminDo('PATCH','/people/'+id,{level:v}).then(()=>toast('Level updated')).catch(x=>{el.value=el.dataset.v;throw x}),prole:()=>adminDo('PATCH','/people/'+id,{role:v}).then(()=>toast('Role updated')).catch(x=>{el.value=el.dataset.v;throw x})};
  if(C[k])run(C[k])});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.sub||UI.preview){UI.sub=null;UI.preview=false}else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
 addEventListener('popstate',()=>{const v=location.hash.slice(1)||'overview';if(V[v]){A.nav(v);render()}});
