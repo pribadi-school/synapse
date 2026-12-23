@@ -50,3 +50,10 @@ test('an event can be moved by its owner only', async () => {
   const moved = (await ani('PATCH', '/api/events/' + e.id, { date: '2026-12-24', start: '11:00', end: '12:00' })).body.events[0];
   assert.deepEqual([moved.date, moved.start.slice(0, 5)], ['2026-12-24', '11:00']);
 });
+test('reading preferences are kept and checked', async () => {
+  const ani = await signIn('ani');
+  assert.equal((await ani('PUT', '/api/prefs', { reader: { size: 24, tone: 'custom', bg: '#102030', turn: 'scroll', font: 'georgia', justify: true } })).status, 200);
+  const { reader } = (await state(ani)).prefs;
+  assert.deepEqual([reader.turn, reader.font, reader.bg, reader.justify, reader.line], ['scroll', 'georgia', '#102030', true, 'normal']);
+  assert.equal((await ani('PUT', '/api/prefs', { reader: { turn: 'spin' } })).status, 400);
+});

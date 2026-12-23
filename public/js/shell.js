@@ -64,6 +64,10 @@ function render(){
    Web Animations leave the DOM attributes alone, so re-rendering never fights them. */
 const EASE='cubic-bezier(.22,1,.36,1)',seen=new WeakSet(),shown=new WeakMap();
 const still=()=>prefs().motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Phones and tablets: while a finger is scrolling, the moving scenery rests so the scroll gets all the power. */
+const touch=matchMedia('(hover: none) and (pointer: coarse)');
+let resting;
+document.addEventListener('scroll',()=>{if(!touch.matches)return;document.documentElement.dataset.moving='';clearTimeout(resting);resting=setTimeout(()=>delete document.documentElement.dataset.moving,200)},{capture:true,passive:true});
 const parts=el=>{const m=el.textContent.match(/^([\d.]+)(.*)$/);return m?[+m[1],m[2]]:null};
 function tween(el,from,to,suf,delay=0){
  const dec=String(to).includes('.')?1:0;let last,t0;
@@ -81,7 +85,7 @@ function reveal(el,delay){
 }
 let io,firstPaint=true;
 function motion(){
- io??=new IntersectionObserver(es=>{es.filter(e=>e.isIntersecting).forEach((e,i)=>{io.unobserve(e.target);if(!still())reveal(e.target,(firstPaint?1100:0)+Math.min(i,8)*70)});firstPaint=false},{root:$('#scroll'),threshold:.08});
+ io??=new IntersectionObserver(es=>{es.filter(e=>e.isIntersecting).forEach((e,i)=>{io.unobserve(e.target);if(!still()&&(firstPaint||!touch.matches))reveal(e.target,(firstPaint?1100:0)+Math.min(i,8)*70)});firstPaint=false},{root:$('#scroll'),threshold:.08});
  document.querySelectorAll('.num').forEach(n=>{const p=parts(n);if(!p)return;const was=shown.get(n);shown.set(n,p[0]);if(was!==undefined&&was!==p[0]&&!still())tween(n,was,p[0],p[1])});
  document.querySelectorAll('.page .card,.page .hero').forEach(el=>{if(!seen.has(el)){seen.add(el);io.observe(el)}});
 }

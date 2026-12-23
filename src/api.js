@@ -218,9 +218,15 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   r.delete('/notes/:id', async (req, res) => { await db('DELETE FROM notes WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]); send(req, res, 'notes'); });
   r.post('/resources', async (req, res) => { await db('INSERT INTO resources (id, user_id, title, url) VALUES (?,?,?,?)', [newId(), req.user.id, str(req.body.title, 'Name'), url(req.body.url)]); send(req, res, 'resources'); });
   r.delete('/resources/:id', async (req, res) => { await db('DELETE FROM resources WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]); send(req, res, 'resources'); });
+  const readerPrefs = x => ({
+    size: int(x.size ?? 18, 'Text size', 14, 32), tone: pick(x.tone || 'sepia', 'Theme', ['light', 'sepia', 'gray', 'dark', 'black', 'auto', 'custom']),
+    turn: pick(x.turn || 'flip', 'Page turning', ['flip', 'slide', 'scroll', 'none']), font: pick(x.font || 'fraunces', 'Font', ['fraunces', 'newyork', 'georgia', 'palatino', 'jakarta', 'system']),
+    line: pick(x.line || 'normal', 'Line spacing', ['tight', 'normal', 'loose']), margin: pick(x.margin || 'normal', 'Margins', ['narrow', 'normal', 'wide']),
+    justify: !!x.justify, bg: /^#[0-9a-f]{6}$/i.test(x.bg) ? x.bg : '#e8f0e4',
+  });
   r.put('/prefs', async (req, res) => {
     const b = req.body, hex = v => /^#[0-9a-f]{6}$/i.test(v), bools = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 40).filter(([k, v]) => /^[\w-]{1,32}$/.test(k) && typeof v === 'boolean'));
-    const clean = { palette: str(b.palette || 'Landscape', 'Palette', 30), mode: pick(b.mode || 'auto', 'Mode', ['auto', 'light', 'dark']), motion: pick(b.motion || 'full', 'Motion', ['full', 'calm', 'off']), scene: pick(b.scene || 'mountain', 'Scene', ['mountain', 'garden', 'city']), mini: !!b.mini, alerts: !!b.alerts, custom: Array.isArray(b.custom) && b.custom.length === 4 && b.custom.every(hex) ? b.custom : null, widgets: bools(b.widgets), favs: bools(b.favs), volume: b.volume === undefined ? 50 : int(b.volume, 'Volume', 0, 100), reader: { size: int(b.reader?.size ?? 18, 'Text size', 14, 30), tone: pick(b.reader?.tone || 'sepia', 'Page colour', ['light', 'sepia', 'dark']) } };
+    const clean = { palette: str(b.palette || 'Landscape', 'Palette', 30), mode: pick(b.mode || 'auto', 'Mode', ['auto', 'light', 'dark']), motion: pick(b.motion || 'full', 'Motion', ['full', 'calm', 'off']), scene: pick(b.scene || 'mountain', 'Scene', ['mountain', 'garden', 'city']), mini: !!b.mini, alerts: !!b.alerts, custom: Array.isArray(b.custom) && b.custom.length === 4 && b.custom.every(hex) ? b.custom : null, widgets: bools(b.widgets), favs: bools(b.favs), volume: b.volume === undefined ? 50 : int(b.volume, 'Volume', 0, 100), reader: readerPrefs(b.reader || {}) };
     await db('REPLACE INTO prefs (user_id, data) VALUES (?, ?)', [req.user.id, JSON.stringify(clean)]); res.json({});
   });
   // Quick Capture saves its reviewed items together: all of them or none.

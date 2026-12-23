@@ -102,99 +102,191 @@ function shelfCard(){
  return card('My e-books',`<div class="ebooks">${mine.map(b=>`<div class="ebook" data-key="${b.id}"><button class="cover" data-act="readbook" data-id="${b.id}" aria-label="Read ${esc(b.title)}">${/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(b.cover)?`<img src="${b.cover}" alt="">`:`<span>${esc(b.title)}</span>`}</button><b class="small">${esc(b.title)}</b><span class="small muted">${esc(b.author)}</span>${bar(Math.round((b.chapter+b.pos)/b.chapters*100))}<button class="btn ghost" data-act="delbook" data-id="${b.id}">Remove</button></div>`).join('')}
  <label class="ebook add">${ic('upload-simple',true)}<b>Upload EPUB</b><span class="small muted">From this device</span><input type="file" id="epubin" accept=".epub,application/epub+zip" data-file="epub"></label></div><p class="small muted">Only you see your books. They are kept in this browser and are not uploaded to a server. Add only books you are allowed to use.</p>`);
 }
+/* The reading screen. Tap the middle to show or hide the bars, tap or swipe the sides to turn. */
 const Reader=(()=>{
- let root,book,meta,busy=false,page=0,pages=1,timer;
- const GAP=80;
- const prefsR=()=>{const p=prefs();return p.reader??={size:18,tone:'sepia'}};
+ let root,book,meta,busy=false,page=0,pages=1,timer,saveTimer;
+ const DEFAULTS={size:18,tone:'sepia',turn:'flip',font:'fraunces',line:'normal',margin:'normal',justify:false,bg:'#e8f0e4'};
+ const THEMES={light:['Original','#ffffff','#1d1d1f'],sepia:['Paper','#f6eddc','#3d3022'],gray:['Quiet','#4a4a4d','#e8e8ea'],dark:['Night','#14151f','#d9dbe8'],black:['Black','#000000','#c9c9ce']};
+ const FONTS={fraunces:['Fraunces','var(--serif)'],newyork:['New York','ui-serif,"New York","Iowan Old Style",serif'],georgia:['Georgia','Georgia,serif'],palatino:['Palatino','"Palatino Linotype",Palatino,"Book Antiqua",serif'],jakarta:['Jakarta','"Plus Jakarta Sans",sans-serif'],system:['System','-apple-system,system-ui,"Segoe UI",Roboto,sans-serif']};
+ const TURNS=[['flip','Flip','book-open'],['slide','Slide','arrows-left-right'],['scroll','Scroll','arrows-down-up'],['none','Instant','lightning']];
+ const LINES={tight:1.45,normal:1.7,loose:2},MARGINS={narrow:'18px',normal:'44px',wide:'88px'};
+ const dark=matchMedia('(prefers-color-scheme:dark)');
+ const prefsR=()=>{const p=prefs();if(!p.reader?.turn)p.reader={...DEFAULTS,...p.reader};return p.reader};
  const q=s=>root.querySelector(s);
  const calm=()=>prefs().motion==='off'||matchMedia('(prefers-reduced-motion:reduce)').matches;
- /* one column of text is one page; turning a page slides the columns under a turning leaf */
- const place=()=>{const w=q('.r-view').clientWidth;q('.r-stage>.r-sheet .r-page').style.transform=`translateX(${-page*(w+GAP)}px)`};
+ const scrolling=()=>prefsR().turn==='scroll';
+ const sheetEl=()=>q('.r-stage>.r-sheet:not(.r-still)'),pageEl=()=>sheetEl().querySelector('.r-page'),viewEl=()=>sheetEl().querySelector('.r-view');
+ const inkFor=hex=>{const[r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return r*.299+g*.587+b*.114>140?'#22232b':'#ececf1'};
+ const colours=()=>{const r=prefsR();if(r.tone==='custom')return[r.bg,inkFor(r.bg)];const t=THEMES[r.tone==='auto'?(dark.matches?'dark':'light'):r.tone]||THEMES.sepia;return[t[1],t[2]]};
+ /* one screen of columns is one page; with room for two columns it reads as an open book */
+ const step=()=>viewEl().clientWidth+parseFloat(pageEl().style.columnGap||0);
+ const shift=()=>`translateX(${-page*step()}px)`;
+ const place=()=>{pageEl().style.transform=shift()};
+ const keep=()=>saveShelf(shelfBooks().map(b=>b.id===meta.id?meta:b));
  function status(){
-  meta.pos=page/pages;
-  q('.r-where').textContent=`${book.titles[meta.chapter]}, page ${page+1} of ${pages}`;
-  q('[data-r=prev]').disabled=!meta.chapter&&!page;
-  q('[data-r=next]').disabled=meta.chapter===book.spine.length-1&&page===pages-1;
-  keep();
+  const v=viewEl();
+  if(scrolling()){const room=v.scrollHeight-v.clientHeight;meta.pos=room>0?v.scrollTop/room:0;pages=Math.max(1,Math.ceil(v.scrollHeight/v.clientHeight));page=Math.min(pages-1,Math.round(meta.pos*(pages-1)))}
+  else meta.pos=page/pages;
+  const title=book.titles[meta.chapter],left=pages-1-page,done=Math.round((meta.chapter+(scrolling()?meta.pos:(page+1)/pages))/book.spine.length*100);
+  q('.r-where').textContent=`Page ${page+1} of ${pages} · ${left?left+(left===1?' page':' pages')+' left in this section':'end of section'}`;
+  q('.r-running').textContent=title;q('.r-folio').textContent=`${page+1} of ${pages}`;
+  q('.r-pct').textContent=done+'%';
+  const bar=q('.r-scrub');if(document.activeElement!==bar)bar.value=Math.round((meta.chapter+meta.pos)/book.spine.length*1000);
+  bar.setAttribute('aria-valuetext',`${title}, ${done}% of the book`);
+  q('.r-arrow.prev').disabled=!meta.chapter&&!page;
+  q('.r-arrow.next').disabled=meta.chapter===book.spine.length-1&&page===pages-1;
+  clearTimeout(saveTimer);saveTimer=setTimeout(()=>root&&keep(),250);
  }
  function layout(pos){
-  const view=q('.r-view'),el=q('.r-stage>.r-sheet .r-page'),w=view.clientWidth;
-  el.style.transform='none';el.style.columnWidth=w+'px';el.style.setProperty('--ph',Math.floor(view.clientHeight*.85)+'px');
-  pages=Math.max(1,Math.round((el.scrollWidth+GAP)/(w+GAP)));
+  const view=viewEl(),el=pageEl(),stage=q('.r-stage');
+  el.querySelector('.r-more')?.remove();el.style.transform='none';
+  const spread=!scrolling()&&stage.clientWidth>=900&&stage.clientWidth>stage.clientHeight;
+  root.classList.toggle('spread',spread);root.classList.toggle('scrolling',scrolling());
+  if(scrolling()){
+   el.style.columnWidth=el.style.columnGap='';el.style.setProperty('--ph','70vh');
+   const more=document.createElement('nav');more.className='r-more';
+   more.innerHTML=`${meta.chapter?'<button data-r="prevch">Previous section</button>':''}${meta.chapter<book.spine.length-1?'<button data-r="nextch">Next section</button>':''}`;
+   el.append(more);view.scrollTop=pos*(view.scrollHeight-view.clientHeight);status();return;
+  }
+  view.scrollTop=0;
+  const w=view.clientWidth,gap=spread?2*parseFloat(getComputedStyle(sheetEl()).paddingLeft):60,col=spread?(w-gap)/2:w;
+  el.style.columnWidth=Math.floor(col)+'px';el.style.columnGap=gap+'px';el.style.setProperty('--ph',Math.floor(view.clientHeight*.85)+'px');
+  pages=Math.max(1,Math.ceil((el.scrollWidth+gap)/(w+gap)-.05));
   page=Math.max(0,Math.min(pages-1,Math.round(pos*pages)));
   place();status();
  }
  const relayout=()=>{if(root&&!busy)layout(meta.pos)};
- function style(){const r=prefsR();root.dataset.tone=r.tone;q('.r-page').style.fontSize=r.size+'px'}
+ function style(){
+  const r=prefsR(),[bg,ink]=colours();
+  root.style.setProperty('--rb',bg);root.style.setProperty('--rt',ink);
+  root.style.setProperty('--rfont',FONTS[r.font][1]);root.style.setProperty('--rsize',r.size+'px');
+  root.style.setProperty('--rline',LINES[r.line]);root.style.setProperty('--rmargin',MARGINS[r.margin]);
+  root.classList.toggle('justify',r.justify);
+ }
+ function panel(){
+  const r=prefsR(),on=(k,v)=>`data-set="${k}" data-v="${v}" aria-pressed="${r[k]===v}" class="${r[k]===v?'on':''}"`;
+  const seg=(k,label,list)=>`<div class="r-group"><span>${label}</span><div class="r-seg">${list.map(([v,l])=>`<button ${on(k,v)}>${l}</button>`).join('')}</div></div>`;
+  q('.r-panel').innerHTML=`<div class="r-seg r-size"><button data-r="smaller" aria-label="Smaller text" ${r.size<=14?'disabled':''}><span style="font-size:14px">A</span></button><output>${r.size}</output><button data-r="bigger" aria-label="Bigger text" ${r.size>=32?'disabled':''}><span style="font-size:23px">A</span></button></div>
+  <div class="r-group"><span>Page turning</span><div class="r-seg">${TURNS.map(([v,l,i])=>`<button ${on('turn',v)}>${ic(i)}<small>${l}</small></button>`).join('')}</div>${calm()&&r.turn!=='scroll'?'<p>Page animations are off because motion is reduced on this device or in Settings.</p>':''}</div>
+  <div class="r-group"><span>Theme and background</span><div class="r-themes">${Object.entries(THEMES).map(([k,[l,bg,ink]])=>`<button ${on('tone',k)} style="background:${bg};color:${ink}"><b>Aa</b><small>${l}</small></button>`).join('')}<button ${on('tone','auto')} style="background:linear-gradient(135deg,#fff 50%,#14151f 50%);color:#777"><b>Aa</b><small>Auto</small></button><label class="${r.tone==='custom'?'on':''}" style="background:${r.bg};color:${inkFor(r.bg)}"><b>${ic('palette')}</b><small>My colour</small><input type="color" value="${r.bg}" aria-label="Choose your own background colour"></label></div></div>
+  <div class="r-group"><span>Font</span><div class="r-fonts">${Object.entries(FONTS).map(([k,[l,f]])=>`<button ${on('font',k)} style='font-family:${f}'>${l}</button>`).join('')}</div></div>
+  ${seg('line','Line spacing',[['tight','Tight'],['normal','Normal'],['loose','Loose']])}${seg('margin','Margins',[['narrow','Narrow'],['normal','Normal'],['wide','Wide']])}
+  <button class="r-check" data-r="justify" role="switch" aria-checked="${r.justify}">Justify text<i></i></button>`;
+ }
+ function change(k,v){
+  if(busy)return;const r=prefsR(),pos=meta.pos;r[k]=v;savePrefs();style();layout(pos);
+  const box=q('.r-panel'),top=box.scrollTop;panel();box.scrollTop=top;
+ }
  async function chapter(n){
   const node=await chapterNode(book,n);
   await Promise.all([...node.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
   return node;
  }
- /* change() puts the new page on the sheet; the leaf shows the page being turned */
- async function turn(dir,change){
-  const stage=q('.r-stage'),sheet=q('.r-stage>.r-sheet'),mine=root;
-  if(calm()){await change();return}
-  const snap=()=>{const l=document.createElement('div');l.className='r-leaf';l.style.cssText=`left:${sheet.offsetLeft}px;width:${sheet.offsetWidth}px;height:${sheet.offsetHeight}px`;
-   const back=document.createElement('div');back.className='r-back';l.append(sheet.cloneNode(true),back);return l};
-  const flat='rotateY(0deg)',over='rotateY(-180deg)',opt={duration:700,easing:'cubic-bezier(.45,.05,.35,1)',fill:'forwards'};
-  let leaf;
-  if(dir>0){leaf=snap();stage.append(leaf);await change();if(root!==mine)return;await leaf.animate([{transform:flat},{transform:over}],opt).finished.catch(()=>{})}
-  else{
-   const old=snap();old.querySelector('.r-back').remove();old.style.zIndex=1;stage.append(old);
-   await change();if(root!==mine)return;
-   leaf=snap();leaf.style.transform=over;stage.append(leaf);
-   await leaf.animate([{transform:over},{transform:flat}],opt).finished.catch(()=>{});old.remove();
+ /* put() shows the new page; the moving leaf is built from copies of the old and new sheets */
+ async function turn(dir,put){
+  const mode=prefsR().turn,mine=root;
+  if(calm()||mode==='none'||mode==='scroll'){put();return}
+  const stage=q('.r-stage'),sheet=sheetEl();
+  if(mode==='slide'){
+   /* a copy of the old page leaves as the new one arrives */
+   const old=sheet.cloneNode(true),opt={duration:330,easing:'cubic-bezier(.25,.8,.3,1)'};
+   old.style.cssText=`position:absolute;left:${sheet.offsetLeft}px;top:${sheet.offsetTop}px;width:${sheet.offsetWidth}px;height:${sheet.offsetHeight}px`;old.className+=' r-still';
+   put();stage.append(old);
+   await Promise.all([old.animate([{transform:'none'},{transform:`translateX(${-dir*100}%)`}],{...opt,fill:'forwards'}).finished,sheet.animate([{transform:`translateX(${dir*100}%)`},{transform:'none'}],opt).finished]).catch(()=>{});
+   old.remove();return;
   }
-  leaf.remove();
+  const spread=root.classList.contains('spread'),w=sheet.offsetWidth,h=sheet.offsetHeight,x=sheet.offsetLeft,y=sheet.offsetTop,half=w/2;
+  const old=sheet.cloneNode(true);put();const now=sheet.cloneNode(true);
+  const box=(cls,left,width)=>{const d=document.createElement('div');d.className=cls;d.style.cssText=`left:${left}px;top:${y}px;width:${width}px;height:${h}px`;return d};
+  const face=(copy,offset,back)=>{const f=document.createElement('div');f.className='r-face'+(back?' back':'');if(copy){const c=copy.cloneNode(true);c.style.cssText=`position:absolute;top:0;left:${-offset}px;width:${w}px;height:${h}px`;f.append(c)}return f};
+  const still=spread?box('r-still',dir>0?x:x+half,half):dir<0?box('r-still',x,w):null;
+  if(still){still.append(face(old,spread&&dir<0?half:0));stage.append(still)}
+  const leaf=spread?box('r-leaf',dir>0?x+half:x,half):box('r-leaf',x,w);
+  if(spread){leaf.style.transformOrigin=(dir>0?'left':'right')+' center';leaf.append(face(old,dir>0?half:0),face(now,dir>0?0:half,true))}
+  else leaf.append(face(dir>0?old:now,0),face(null,0,true));
+  stage.append(leaf);
+  const flat='rotateY(0deg)',over=`rotateY(${spread&&dir<0?180:-180}deg)`,frames=!spread&&dir<0?[over,flat]:[flat,over];
+  await leaf.animate(frames.map(transform=>({transform})),{duration:650,easing:'cubic-bezier(.45,.05,.35,1)',fill:'forwards'}).finished.catch(()=>{});
+  leaf.remove();still?.remove();
  }
  async function go(dir){
   if(!root||busy)return;
   const to=page+dir,ch=meta.chapter+dir;
-  if(to>=0&&to<pages){busy=true;await turn(dir,()=>{page=to;place();status()});busy=false}
-  else if(ch>=0&&ch<book.spine.length)await jump(ch,dir<0?1:0,dir);
+  if(scrolling()){
+   const v=viewEl(),room=v.scrollHeight-v.clientHeight;
+   if(dir>0?v.scrollTop<room-2:v.scrollTop>2)return v.scrollBy({top:dir*v.clientHeight*.85,behavior:calm()?'auto':'smooth'});
+  }else if(to>=0&&to<pages){busy=true;await turn(dir,()=>{page=to;place();status()});busy=false;return}
+  if(ch>=0&&ch<book.spine.length)await jump(ch,dir<0?1:0,dir);
+  else if(prefsR().turn==='slide')place();
  }
  async function jump(n,pos=0,dir){
   if(!root||busy)return;busy=true;const mine=root;
   q('.r-toc').hidden=true;
   const node=await chapter(n);
   if(root!==mine)return;
-  const put=()=>{meta.chapter=n;q('.r-page').replaceChildren(node);layout(pos)};
+  const put=()=>{meta.chapter=n;pageEl().replaceChildren(node);layout(pos)};
   const d=dir??Math.sign(n-meta.chapter);
   if(d)await turn(d,put);else put();
   busy=false;
+  q('.r-toc').querySelectorAll('[data-ch]').forEach(b=>b.classList.toggle('on',+b.dataset.ch===n));
  }
- function close(){if(!root)return;root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);keep();render()}
- const keep=()=>saveShelf(shelfBooks().map(b=>b.id===meta.id?meta:b));
+ const bars=show=>{root.classList.toggle('bare',!(show??root.classList.contains('bare')));if(root.classList.contains('bare'))closeSheets()};
+ const closeSheets=()=>{q('.r-toc').hidden=true;q('.r-panel').hidden=true};
+ function close(){if(!root)return;keep();root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';render()}
  const onResize=()=>{clearTimeout(timer);timer=setTimeout(relayout,150)};
+ dark.addEventListener?.('change',()=>root&&style());
  async function open(id){
   meta=shelfBooks().find(b=>b.id===id);if(!meta)return;
   const buf=await bookStore.get(id);
   if(!buf){toast('The file is no longer in this browser. Upload it again.');return}
   try{book=await openBook(buf.slice(0))}catch(e){return toast(e.message)}
-  root?.remove();busy=false;root=document.createElement('div');root.className='reader';root.setAttribute('role','dialog');root.setAttribute('aria-label',meta.title);
-  root.innerHTML=`<header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><b class="grow">${esc(meta.title)}</b><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><button class="ib" data-r="smaller" aria-label="Smaller text">A−</button><button class="ib" data-r="bigger" aria-label="Bigger text">A+</button><button class="ib" data-r="tone" aria-label="Page colour">${ic('circle-half')}</button></header>
-  <nav class="r-toc" hidden>${book.titles.map((t,i)=>`<button data-ch="${i}">${esc(t)}</button>`).join('')}</nav><div class="r-stage"><div class="r-sheet"><div class="r-view"><article class="r-page"></article></div></div></div>
-  <footer><button class="btn" data-r="prev">Previous</button><span class="r-where small grow" aria-live="polite"></span><button class="btn pri" data-r="next">Next</button></footer>`;
+  root?.remove();busy=false;root=document.createElement('div');root.className='reader';root.tabIndex=-1;root.setAttribute('role','dialog');root.setAttribute('aria-label',meta.title);
+  root.innerHTML=`<div class="r-running"></div><div class="r-folio"></div>
+  <div class="r-stage"><div class="r-sheet"><div class="r-view"><article class="r-page"></article></div></div></div>
+  <button class="r-arrow prev" data-r="prev" aria-label="Previous page">${ic('caret-left')}</button><button class="r-arrow next" data-r="next" aria-label="Next page">${ic('caret-right')}</button>
+  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b><button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
+  <footer><input class="r-scrub" type="range" min="0" max="1000" aria-label="Place in the book"><div><span class="r-where" aria-live="polite"></span><span class="r-pct"></span></div></footer>
+  <nav class="r-toc" aria-label="Contents" hidden><h3>Contents</h3>${book.titles.map((t,i)=>`<button data-ch="${i}">${esc(t)}</button>`).join('')}</nav>
+  <div class="r-panel" hidden></div>`;
   let down=null;
-  root.addEventListener('pointerdown',e=>{down=e.target.closest('.r-stage')?{x:e.clientX,y:e.clientY}:null});
-  root.addEventListener('pointerup',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;down=null;
-   if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))return go(dx<0?1:-1);
-   if(Math.abs(dx)>8||Math.abs(dy)>8||e.target.closest('a')||String(getSelection()))return;
-   const r=q('.r-stage').getBoundingClientRect(),x=(e.clientX-r.left)/r.width;if(x>.7)go(1);else if(x<.3)go(-1)});
-  root.addEventListener('click',e=>{e.stopPropagation();const c=e.target.closest('[data-ch]');if(c){e.preventDefault();q('.r-toc').hidden=true;return jump(+c.dataset.ch)}
+  const stage=()=>q('.r-stage'),sliding=()=>prefsR().turn==='slide'&&!calm();
+  root.addEventListener('pointerdown',e=>{down=e.target.closest('.r-stage')&&e.button===0?{x:e.clientX,y:e.clientY,open:!q('.r-panel').hidden||!q('.r-toc').hidden}:null});
+  /* in Slide mode the page follows the finger */
+  root.addEventListener('pointermove',e=>{if(!down||busy||down.open||!sliding()||e.pointerType==='mouse')return;const dx=e.clientX-down.x;if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(e.clientY-down.y))pageEl().style.transform=`${shift()} translateX(${dx}px)`});
+  root.addEventListener('pointercancel',()=>{down=null;if(!scrolling())place()});
+  root.addEventListener('pointerup',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y,was=down;down=null;
+   if(was.open)return closeSheets();
+   if(!scrolling()&&Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))return go(dx<0?1:-1);
+   if(!scrolling()&&!busy)place();
+   if(Math.abs(dx)>8||Math.abs(dy)>8||e.target.closest('a,button')||String(getSelection()))return;
+   const r=stage().getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+   if(!scrolling()&&x>.72)go(1);else if(!scrolling()&&x<.28)go(-1);else bars()});
+  root.addEventListener('click',e=>{e.stopPropagation();
+   const c=e.target.closest('[data-ch]');if(c){e.preventDefault();q('.r-toc').hidden=true;return jump(+c.dataset.ch)}
+   const s=e.target.closest('[data-set]');if(s)return change(s.dataset.set,s.dataset.v);
    const k=e.target.closest('[data-r]')?.dataset.r,r=prefsR();if(!k)return;
    if(k==='close')return close();if(k==='prev')return go(-1);if(k==='next')return go(1);
-   if(k==='toc'){q('.r-toc').hidden=!q('.r-toc').hidden;return}
-   if(busy)return;
-   if(k==='smaller')r.size=Math.max(14,r.size-2);if(k==='bigger')r.size=Math.min(30,r.size+2);
-   if(k==='tone')r.tone={light:'sepia',sepia:'dark',dark:'light'}[r.tone];style();relayout()});
-  document.body.append(root);style();addEventListener('resize',onResize);
+   if(k==='prevch')return jump(meta.chapter-1,0,-1);if(k==='nextch')return jump(meta.chapter+1,0,1);
+   if(k==='toc'){const t=q('.r-toc'),show=t.hidden;closeSheets();t.hidden=!show;return}
+   if(k==='look'){const p=q('.r-panel'),show=p.hidden;closeSheets();if(show){panel();p.hidden=false}return}
+   if(k==='smaller')change('size',Math.max(14,r.size-2));if(k==='bigger')change('size',Math.min(32,r.size+2));
+   if(k==='justify')change('justify',!r.justify)});
+  root.addEventListener('change',e=>{e.stopPropagation();
+   if(e.target.type==='color'){prefsR().bg=e.target.value;change('tone','custom')}
+   if(e.target.classList.contains('r-scrub')){const at=Math.min(.999,e.target.value/1000)*book.spine.length,n=Math.floor(at);e.target.blur();jump(n,at-n,0)}});
+  root.addEventListener('input',e=>{e.stopPropagation();if(e.target.classList.contains('r-scrub'))q('.r-where').textContent=book.titles[Math.min(book.spine.length-1,Math.floor(e.target.value/1000*book.spine.length))]});
+  document.body.append(root);document.body.style.overflow='hidden';style();addEventListener('resize',onResize);
+  let frame=0;viewEl().addEventListener('scroll',()=>{if(!scrolling()||busy||frame)return;frame=requestAnimationFrame(()=>{frame=0;if(root&&!busy)status()})},{passive:true});
+  root.focus({preventScroll:true});
   await document.fonts?.ready;
   jump(meta.chapter,meta.pos,0);
  }
- document.addEventListener('keydown',e=>{if(!root)return;if(e.key==='Escape')return close();
-  if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();go(1)}if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(-1)}});
+ document.addEventListener('keydown',e=>{if(!root||e.target.matches?.('input'))return;
+  if(e.key==='Escape'){if(!q('.r-panel').hidden||!q('.r-toc').hidden)return closeSheets();return close()}
+  if(e.target.matches?.('button')&&(e.key===' '||e.key==='Enter'))return;
+  const fwd=['ArrowRight','PageDown',' '],back=['ArrowLeft','PageUp'];
+  if(scrolling()){fwd.push('ArrowDown');back.push('ArrowUp')}
+  if(fwd.includes(e.key)){e.preventDefault();go(1)}if(back.includes(e.key)){e.preventDefault();go(-1)}});
  return{open,close};
 })();
 const readerActions={

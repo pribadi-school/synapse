@@ -84,6 +84,7 @@ function setRain(n,w){
   /* 30 frames a second is enough for rain and halves the cost of the glass above it */
   if(now-last<(prefs().motion==='calm'?48:31)){raf=requestAnimationFrame(draw);return}
   const dt=Math.min(60,now-last)/1000;last=now;
+  if('moving' in document.documentElement.dataset){raf=requestAnimationFrame(draw);return}
   if(!still()){
    const slow=prefs().motion==='calm'?.45:1;
    g.clearRect(0,0,cv.width,cv.height);g.lineWidth=1.3;g.lineCap='round';
