@@ -4,7 +4,7 @@ const { rows, one, tx, newId } = require('./db');
 const { ApiError, str, num, int, pick, date, time, url } = require('./check');
 const { slices, context, medList } = require('./state');
 const { wouldCycle } = require('./org');
-const { today, addDays, weekStart } = require('./dates');
+const { today, addDays, weekStart, targetWeek } = require('./dates');
 const { seal, open } = require('./crypto');
 const limit = require('./limit');
 
@@ -290,12 +290,12 @@ module.exports = function api(config, pool, { sessions, google, weather, push })
 
   /* ---------- weekly targets ---------- */
   r.post('/targets/:id/progress', async (req, res) => {
-    const t = await one(pool, 'SELECT * FROM targets WHERE id = ?', [req.params.id]) || no(), ws = weekStart(today());
+    const t = await one(pool, 'SELECT * FROM targets WHERE id = ?', [req.params.id]) || no(), ws = targetWeek(today());
     if ('value' in req.body) await db('INSERT INTO target_progress (user_id, target_id, week, value) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [req.user.id, t.id, ws, int(req.body.value, 'Value', 0, t.target)]);
     else { const add = int(req.body.add, 'Amount', -t.target, t.target); await db('INSERT INTO target_progress (user_id, target_id, week, value) VALUES (?,?,?,GREATEST(0, ?)) ON DUPLICATE KEY UPDATE value = LEAST(?, GREATEST(0, value + ?))', [req.user.id, t.id, ws, add, t.target, add]); }
     send(req, res, 'progress');
   });
-  r.post('/targets/ack', async (req, res) => { await db('INSERT IGNORE INTO target_acks (user_id, week) VALUES (?,?)', [req.user.id, weekStart(today())]); send(req, res, 'progress'); });
+  r.post('/targets/ack', async (req, res) => { await db('INSERT IGNORE INTO target_acks (user_id, week) VALUES (?,?)', [req.user.id, targetWeek(today())]); send(req, res, 'progress'); });
   const leader = async (req, res, next) => { if (!(await org(req)).leader) throw new ApiError(403, 'Only school leadership can change the catalog'); next(); };
   r.post('/targets', leader, async (req, res) => { const b = req.body; await db('INSERT INTO targets (id, name, target, unit, official, sort) VALUES (?,?,?,?,?,100)', [newId(), str(b.name, 'Activity', 120), int(b.target, 'Weekly target', 1, 100000), str(b.unit, 'Unit', 30), b.official ? 1 : 0]); send(req, res, 'targets', 'progress'); });
   r.patch('/targets/:id', leader, async (req, res) => { await db('UPDATE targets SET target = ? WHERE id = ?', [int(req.body.target, 'Weekly target', 1, 100000), req.params.id]); send(req, res, 'targets', 'progress'); });

@@ -2,7 +2,7 @@
 // Fictional sample people and work for development. Refuses to touch a production database.
 const { createPool, rows, one, newId } = require('../src/db');
 const { createUser } = require('../src/people');
-const { today, addDays, weekStart } = require('../src/dates');
+const { today, addDays, weekStart, targetWeek } = require('../src/dates');
 
 const PEOPLE = [['teacher', 'Dewi Lestari', 'English Teacher', 'teacher'], ['head', 'Ratna Kusumawardani', 'Head of School', 'leader'], ['smp', 'Siti Maharani', 'Middle School Principal', 'leader'], ['smap', 'Yusuf Pranata', 'High School Principal', 'leader'], ['div', 'Bima Santoso', 'IT Division Head', 'divhead'], ['gc', 'Nur Aisyah', 'Guidance Counselor, Female MS–HS', 'counselor'], ['staff', 'Rizky Ramadhan', 'Administration Staff', 'staff'], ['andi', 'Andi Firmansyah', 'Mathematics Teacher', 'teacher'], ['fitri', 'Fitri Handayani', 'Science Teacher', 'teacher'], ['arif', 'Arif Nugroho', 'IT Support', 'staff']];
 const UNITS = { lead: [['head'], ['smp', 'smap']], ms: [['smp'], ['teacher', 'andi']], hs: [['smap'], ['teacher', 'fitri']], gcf: [['gc'], []], home: [['gc'], ['teacher', 'fitri']], teach: [[], ['teacher', 'andi', 'fitri']], it: [['div'], ['arif']], adm: [[], ['staff']] };
@@ -23,7 +23,7 @@ async function seedDemo(config, pool) {
   await rows(pool, "INSERT INTO books (id, user_id, title, author, pages, page, cat, color, notes) VALUES ('b1','teacher','Mindset','Carol S. Dweck',277,142,'reading','#5a6bc4',''),('b2','teacher','Make It Stick','Brown, Roediger, McDaniel',336,58,'reading','#b4685a',''),('b3','teacher','The Courage to Teach','Parker J. Palmer',256,0,'want','#4d7f6b',''),('b4','teacher','Atomic Habits','James Clear',320,320,'done','#9a7a3f','')");
   await rows(pool, 'INSERT INTO book_logs VALUES (?,?,?),(?,?,?)', ['b1', addDays(t, -1), 130, 'b1', t, 142]);
   for (const h of await rows(pool, "SELECT id, target FROM habits WHERE user_id = 'teacher' AND slug <> 'med'")) for (let i = 1; i <= 27; i++) if ((i * 7 + h.target) % 10 > 2) await rows(pool, 'INSERT INTO habit_logs (habit_id, day, value, met) VALUES (?,?,?,1)', [h.id, addDays(t, -i), h.target]);
-  await rows(pool, "INSERT INTO target_progress VALUES ('teacher','w1',?,12),('teacher','w2',?,20),('teacher','w3',?,10)", Array(3).fill(weekStart(t)));
+  await rows(pool, "INSERT INTO target_progress VALUES ('teacher','w1',?,12),('teacher','w2',?,20),('teacher','w3',?,10)", Array(3).fill(targetWeek(t)));
   await rows(pool, "INSERT INTO resources (id, user_id, title, url) VALUES (?, 'teacher', 'Assessment rubric bank', 'https://drive.google.com/')", [newId()]);
   return true;
 }

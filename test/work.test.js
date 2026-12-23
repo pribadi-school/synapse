@@ -2,7 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { start } = require('./helper');
-const { today, addDays, weekStart } = require('../src/dates');
+const { today, addDays, weekStart, targetWeek } = require('../src/dates');
 let s; before(async () => { s = await start('work'); }); after(() => s.stop());
 const find = (r, id) => r.body.tasks.find(t => t.id === id);
 
@@ -74,7 +74,7 @@ test('journal is encrypted and owner-only', async () => {
 });
 test('weekly targets clamp, keep history and belong to one week', async () => {
   const c = await s.as('andi'); assert.equal((await c('POST', '/api/targets/w2/progress', { add: 5 })).body.progress.now.w2, 5); assert.equal((await c('POST', '/api/targets/w2/progress', { add: 20 })).body.progress.now.w2, 20);
-  await s.pool.query("INSERT INTO target_progress VALUES ('andi','w2',?,20)", [addDays(weekStart(today()), -7)]);
+  await s.pool.query("INSERT INTO target_progress VALUES ('andi','w2',?,20)", [addDays(targetWeek(today()), -7)]);
   const p = (await c('POST', '/api/targets/ack', {})).body.progress; assert.equal(p.acked, true); assert.equal(p.past[0].pct, 8); assert.equal(p.past[1].pct, null);
   assert.equal((await c('PATCH', '/api/targets/w2', { target: 1 })).status, 403);
 });
@@ -90,4 +90,10 @@ test('capture saves everything or nothing; preferences are cleaned', async () =>
   assert.equal(r.body.tasks.length, n + 1); assert.equal(r.body.events[0].end, '23:59'); assert.equal(r.body.notes.length, 1);
   await c('PUT', '/api/prefs', { palette: 'Ocean Breeze', custom: ['red'], junk: 'x', widgets: { water: false, bad: 'no' } });
   const p = (await c('GET', '/api/state')).body.prefs; assert.equal(p.palette, 'Ocean Breeze'); assert.equal(p.custom, null); assert.ok(!('junk' in p)); assert.deepEqual(p.widgets, { water: false });
+});
+
+test('weekly targets start fresh on Friday', () => {
+  assert.equal(targetWeek('2026-12-24'), '2026-12-18'); // Thursday still belongs to last Friday
+  assert.equal(targetWeek('2026-12-25'), '2026-12-25'); // Friday starts a new week
+  assert.equal(targetWeek('2026-12-28'), '2026-12-25');
 });

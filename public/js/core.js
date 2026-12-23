@@ -4,6 +4,8 @@ const ymd=(d=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:TZ,year:'num
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
 const dow=s=>new Date(s+'T12:00:00Z').getUTCDay();
 const weekStart=s=>addDays(s,-((dow(s)+6)%7));
+/* weekly targets run Friday to Thursday */
+const targetWeek=s=>addDays(s,-((dow(s)+2)%7));
 const PALETTES={
  'Lavender Mist':['#5463DA','#AFB6EC','#6896F1','#EAEDF4','#1a1a2b'],
  'Botanical Garden':['#3d7a5c','#a9d3b4','#7fae4e','#ebf2ea','#141f1a'],

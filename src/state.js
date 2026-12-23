@@ -4,7 +4,7 @@
    Privacy lives here: habits, notes, reading, spiritual targets and personal tasks are only ever read by owner. */
 const { rows, one } = require('./db');
 const { open } = require('./crypto');
-const { today, addDays, weekStart } = require('./dates');
+const { today, addDays, weekStart, targetWeek } = require('./dates');
 const { loadOrg } = require('./org');
 const { canSchedule } = require('./school');
 
@@ -82,7 +82,7 @@ const SLICES = {
   },
   async targets(ctx) { return (await rows(ctx.db, 'SELECT id, name, target, unit, official FROM targets ORDER BY sort, name')).map(t => ({ ...t, official: !!t.official })); },
   async progress(ctx) {
-    const ws = weekStart(today()), all = await rows(ctx.db, 'SELECT p.target_id AS id, p.week, p.value, t.target FROM target_progress p JOIN targets t ON t.id = p.target_id WHERE p.user_id = ? AND p.week >= ?', [ctx.user.id, addDays(ws, -28)]);
+    const ws = targetWeek(today()), all = await rows(ctx.db, 'SELECT p.target_id AS id, p.week, p.value, t.target FROM target_progress p JOIN targets t ON t.id = p.target_id WHERE p.user_id = ? AND p.week >= ?', [ctx.user.id, addDays(ws, -28)]);
     const total = (await one(ctx.db, 'SELECT COUNT(*) AS n FROM targets')).n;
     const past = [1, 2, 3, 4].map(i => { const w = addDays(ws, -7 * i), of = all.filter(p => p.week === w); return { week: w, pct: of.length && total ? Math.round(of.filter(p => p.value >= p.target).length / total * 100) : null }; });
     return { now: Object.fromEntries(all.filter(p => p.week === ws).map(p => [p.id, p.value])), past, acked: !!await one(ctx.db, 'SELECT 1 AS x FROM target_acks WHERE user_id = ? AND week = ?', [ctx.user.id, ws]) };
