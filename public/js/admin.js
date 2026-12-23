@@ -1,7 +1,7 @@
 /* Administration screens. The server checks every request again; hiding a menu is only a convenience. */
 const roleOpts=cur=>opt(Object.entries(ROLES),cur);
 // Tabs on the People page; every role belongs to exactly one of them.
-const PEOPLE_TABS=[['all','All',null],['principal','Principals',['leader']],['teacher','Teachers',['teacher','counselor']],['staff','Staff',['staff','divhead']]];
+const PEOPLE_TABS=[['all','All',null],['management','Management',['leader']],['teacher','Teachers',['teacher','counselor']],['staff','Staff',['staff','divhead']]];
 V.a_people=()=>{
  const A_=S.admin;if(!A_)return head('People','Accounts that can use Synapse.')+card('Accounts',loadState('admin'));
  const q=(UI.people||'').toLowerCase(),found=A_.people.filter(p=>!q||(p.name+p.email+p.title).toLowerCase().includes(q));
