@@ -59,3 +59,24 @@ button:not(:disabled):active,a.btn:active,.gbtn:active,label:active,[role=button
 @keyframes pullspin{to{rotate:1turn}}
 #update{position:fixed;z-index:200;left:12px;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;background:#1d2250;color:#fff;box-shadow:0 18px 44px -10px rgb(0 0 0/.55);animation:pop .4s var(--ease) both}
 #update span{flex:1}#update button{background:#fff;color:#1d2250;font-weight:800;border-radius:12px;padding:10px 18px}
+
+/* hold the round button and slide it along the bar */
+@media(max-width:860px){
+ .dock{touch-action:none}
+ .dock>button>*,.bubble-nav *{pointer-events:none}
+ .bubble-nav{pointer-events:auto;cursor:grab;transition:left .55s cubic-bezier(.45,1.25,.4,1),scale .2s var(--ease)}
+ .dock.held{transform:none}
+ .dock.held .slide{transition:none}
+ .dock.held .bubble-nav{scale:1.16;cursor:grabbing;transition:scale .2s var(--ease);box-shadow:0 10px 24px -8px rgb(10 12 45/.5)}
+}
+
+/* iPhone home-screen app: the scenery runs up behind the clock and battery; controls stay below them */
+header.top{padding-top:calc(10px + env(safe-area-inset-top))}
+.drawer{padding-top:calc(20px + env(safe-area-inset-top))}
+@supports(-webkit-touch-callout:none){
+ @media(display-mode:standalone){
+  html,body,#root{height:100vh}
+  /* the clock is drawn in white, so give it shade over a light book page */
+  .reader::before{content:"";position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:rgb(0 0 0/.42);z-index:7;pointer-events:none}
+ }
+}
