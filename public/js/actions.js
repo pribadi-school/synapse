@@ -63,7 +63,7 @@ const A={
  nav(id){UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
  dock(id){if(id==='home'){UI.sub=null;A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
- scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},wxday(id){UI.wxDay=+id;UI.wx=null},preview(){UI.preview=!UI.preview},
+ scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},wxday(id){UI.wxDay=+id;UI.wx=null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},
  widgets(){UI.modal={type:'widgets'}},wtoggle(id){const w=prefs().widgets;w[id]=w[id]===false;savePrefs()},
  fav(id){prefs().favs[id]=!prefs().favs[id];savePrefs()},
  async signout(){flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
