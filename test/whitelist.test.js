@@ -11,7 +11,7 @@ test.before(async () => {
   sheet = http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) body += c;
     const q = JSON.parse(body); seen.push(q);
-    res.end(JSON.stringify(q.key !== sheet.key ? { ok: false, error: 'The sheet does not accept this key.' } : { ok: true, result: q.action === 'add' ? 'added' : '', entries: ['google.com'], max: 1000, exam: { manual: false, active: false, sites: [] }, log: [] }));
+    res.end(JSON.stringify(q.key !== sheet.key ? { ok: false, error: 'The sheet does not accept this key.' } : { ok: true, result: q.action === 'add' ? 'added' : '', entries: ['google.com'], max: 1000, exam: { manual: true, active: true, sites: ['latihan.id'] }, log: [{ site: 'Exam mode', result: 'exam on' }] }));
   });
   await new Promise(r => sheet.listen(0, '127.0.0.1', r));
   url = `http://127.0.0.1:${sheet.address().port}/exec`;
@@ -40,6 +40,9 @@ test('the whitelist is for teachers and leadership; only administrators connect,
   assert.equal((await teacher('POST', '/api/whitelist/exam', { on: true })).status, 403);
   assert.equal((await boss('POST', '/api/whitelist/exam', { on: true })).status, 200);
 
+  const seenBy = async who => (await who('GET', '/api/whitelist')).body.whitelist.data;
+  assert.deepEqual([(await seenBy(teacher)).exam.active, (await seenBy(teacher)).exam.sites, (await seenBy(teacher)).log], [false, [], []]);
+  assert.equal((await seenBy(boss)).exam.active, true);
   sheet.key = 'changed';
   assert.equal((await teacher('POST', '/api/whitelist/add', { site: 'a.com' })).status, 400);
   assert.match((await teacher('GET', '/api/whitelist')).body.whitelist.error, /does not accept/);

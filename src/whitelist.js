@@ -23,7 +23,9 @@ function mount(r, { pool, config, audit }) {
     if (!out.ok) throw new ApiError(400, String(out.error || 'The sheet refused the request').slice(0, 200));
     return out;
   }
-  const view = (req, data, error) => ({ whitelist: { admin: !!req.user.is_admin, ready: !!data || !!error, error: error || null, data: data || null } });
+  // Exam mode is for administrators: others are not sent its state, its sites or its history.
+  const trim = (req, d) => d && !req.user.is_admin ? { ...d, exam: { manual: false, active: false, sites: [] }, log: (d.log || []).filter(l => !/^exam /.test(l.result)) } : d;
+  const view = (req, data, error) => ({ whitelist: { admin: !!req.user.is_admin, ready: !!data || !!error, error: error || null, data: trim(req, data) || null } });
   const run = async (req, res, action, more, detail) => {
     const cfg = await load(); if (!cfg) throw new ApiError(400, 'The whitelist sheet is not connected yet');
     const out = await ask(cfg, req, action, more);
