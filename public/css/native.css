@@ -84,5 +84,5 @@ header.top{padding-top:calc(10px + env(safe-area-inset-top))}
 }
 
 /* while the opening screen shows, nothing coloured sits behind it: iOS tints the area under the clock with what is there */
-html:has(.splash:not(.bye)),html:has(.splash:not(.bye)) body{background:#fff}
-html:has(.splash:not(.bye)) #sky,html:has(.splash:not(.bye)) #root,html:has(.splash:not(.bye)) #dock{visibility:hidden}
+html:has(.splash:not(.bye) .intro>*),html:has(.splash:not(.bye) .intro>*) body{background:#fff}
+html:has(.splash:not(.bye) .intro>*) #sky,html:has(.splash:not(.bye) .intro>*) #root,html:has(.splash:not(.bye) .intro>*) #dock{visibility:hidden}
