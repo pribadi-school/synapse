@@ -110,3 +110,12 @@ html:has(body>.reader) #sky,html:has(body>.reader) #root,html:has(body>.reader) 
 
 /* phone: the text settings take the lower part only, so the page stays in view while adjusting */
 @media(max-width:600px){.reader .r-panel:not(#_){top:auto;max-height:44%;box-shadow:0 -10px 30px rgb(0 0 0/.18)}}
+
+/* full screen: the words use the space the bars had */
+.reader.bare .r-stage{inset:calc(env(safe-area-inset-top) + 40px) 0 calc(env(safe-area-inset-bottom) + 30px);padding:8px 0}
+/* scrolling in full screen runs from edge to edge; the text fades out softly under the clock */
+.reader.bare.scrolling .r-stage{inset:0;padding:0}
+.reader.bare.scrolling .r-sheet{padding-top:0;padding-bottom:0}
+.reader.bare.scrolling .r-page{padding:calc(env(safe-area-inset-top) + 12px) 0 calc(env(safe-area-inset-bottom) + 12px)}
+.reader.bare.scrolling :is(.r-running,.r-folio){display:none}
+.reader.bare.scrolling::after{content:"";position:absolute;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 8px);background:linear-gradient(var(--rb) 45%,transparent);pointer-events:none;z-index:3}

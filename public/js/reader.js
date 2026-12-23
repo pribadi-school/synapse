@@ -264,7 +264,12 @@ const Reader=(()=>{
   busy=false;
   q('.r-toc').querySelectorAll('[data-ch]').forEach(b=>b.classList.toggle('on',+b.dataset.ch===n));
  }
- const bars=show=>{root.classList.toggle('bare',!(show??root.classList.contains('bare')));if(root.classList.contains('bare'))closeSheets()};
+ const bars=show=>{
+  const was=root.classList.contains('bare');root.classList.toggle('bare',!(show??was));
+  if(root.classList.contains('bare'))closeSheets();
+  /* the page takes the room the bars leave, so it is laid out again */
+  if(was!==root.classList.contains('bare'))relayout();
+ };
  const closeSheets=()=>{q('.r-toc').hidden=true;q('.r-panel').hidden=true;marks?.hide()};
  function close(){if(!root)return;marks?.stop();marks=null;leaveFull();keep();paper('');root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';syncLayers();render()}
  const onResize=()=>{clearTimeout(timer);timer=setTimeout(relayout,150)};
