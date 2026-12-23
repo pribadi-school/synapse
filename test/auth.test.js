@@ -25,6 +25,14 @@ test('school staff sign in and get an account with starter habits', async () => 
   assert.equal(st.me.email, 'sari@pribadidepok.sch.id'); assert.equal(st.me.admin, false); assert.equal(st.habits.length, 9);
   assert.equal(st.tasks.length, 0); assert.deepEqual(st.users.map(u => u.id).includes('arif'), false, 'no staff directory for a new account');
 });
+test('a name already on the account is kept at sign-in, so school titles are not lost', async () => {
+  const { createUser } = require('../src/people'), { tx } = require('../src/db');
+  await tx(s.pool, db => createUser(db, { email: 'rina@pribadidepok.sch.id', name: 'Rina Wati, S.Pd., Gr.' }));
+  for (let i = 0; i < 2; i++) {
+    const c = s.client(); await google(c, person('rina'));
+    assert.equal((await c('GET', '/api/state')).body.me.name, 'Rina Wati, S.Pd., Gr.');
+  }
+});
 test('listed administrator becomes admin', async () => { const c = s.client(); await google(c, person('boss')); assert.equal((await c('GET', '/api/state')).body.me.admin, true); });
 test('students, other domains and unverified addresses are refused', async () => {
   for (const [p, err] of [[person('budi.smp25'), 'student'], [person('x', { hd: undefined }), 'domain'], [{ ...person('y'), email: 'y@gmail.com' }, 'domain'], [person('z', { email_verified: false }), 'domain']]) {

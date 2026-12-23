@@ -29,7 +29,7 @@ async function signInWithGoogle(config, pool, p) {
       u = { id: await createUser(db, { sub: p.sub, email, name, picture, admin }), status: 'active' };
     }
     if (u.status !== 'active') throw new ApiError(403, 'suspended');
-    await rows(db, 'UPDATE users SET google_sub = ?, email = ?, name = ?, picture = ?, is_admin = GREATEST(is_admin, ?), last_login_at = UTC_TIMESTAMP() WHERE id = ?', [p.sub, email, name, picture, admin ? 1 : 0, u.id]);
+    await rows(db, "UPDATE users SET google_sub = ?, email = ?, name = IF(name = '', ?, name), picture = ?, is_admin = GREATEST(is_admin, ?), last_login_at = UTC_TIMESTAMP() WHERE id = ?", [p.sub, email, name, picture, admin ? 1 : 0, u.id]);
     return u.id;
   });
 }
