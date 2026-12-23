@@ -92,3 +92,6 @@ html:has(.splash:not(.bye) .intro>*) #sky,html:has(.splash:not(.bye) .intro>*) #
  .scroll{padding-top:0}
  .scroll>header.top{padding-left:0;padding-right:0}
 }
+
+/* computers that always show scrollbars: no solid track, so the scenery reaches the right edge */
+.scroll{scrollbar-width:thin;scrollbar-color:rgb(150 150 185/.45) transparent}
