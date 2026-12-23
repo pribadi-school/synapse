@@ -3,10 +3,10 @@ function dockGroups(){
  const items=(list,ids)=>ids.map(id=>list.flatMap(g=>g[1]).find(x=>x[0]===id));
  const g=[
   {id:'home',label:'Home',icon:'house',views:['overview']},
-  {id:'work',label:'Work',icon:'check-circle',items:items(NAV,['apps','tasks','planner','calendar','inbox','gmail','drive','projects'])},
-  {id:'growth',label:'Growth',icon:'plant',items:items(NAV,['habits','breathe','targets','reading','journal','resources','garden'])},
+  {id:'work',label:'Work',icon:'check-circle',items:items(NAV,['apps','tasks','timetable','planner','calendar','inbox','gmail','drive','projects'])},
+  {id:'growth',label:'Growth',icon:'plant',items:items(NAV,['habits','breathe','targets','reading','money','journal','resources','garden'])},
   canManage()?{id:'manage',label:'Manage',icon:'squares-four',items:MNAV[0][1]}:{id:'assist',label:'Assistant',icon:'sparkle',items:items(NAV,['assistant','capture'])},
-  {id:'more',label:'More',icon:'dots-three-circle',items:[...items(NAV,canManage()?['assistant','capture','notifications','settings']:['notifications','settings']),...(S.me.admin?ANAV[0][1]:[])]}];
+  {id:'more',label:'More',icon:'dots-three-circle',items:[...items(NAV,canManage()?['card','music','assistant','capture','notifications','settings']:['card','music','notifications','settings']),...(S.me.admin?ANAV[0][1]:[])]}];
  return g;
 }
 function dock(){

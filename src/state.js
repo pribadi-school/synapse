@@ -6,6 +6,7 @@ const { rows, one } = require('./db');
 const { open } = require('./crypto');
 const { today, addDays, weekStart } = require('./dates');
 const { loadOrg } = require('./org');
+const { canSchedule } = require('./school');
 
 const placeholders = a => a.map(() => '?').join(',');
 
@@ -15,7 +16,7 @@ async function visibleTasks(ctx) {
 }
 
 const SLICES = {
-  async me({ user }) { return { id: user.id, name: user.name, email: user.email, title: user.title, role: user.role, admin: !!user.is_admin, color: user.color, picture: user.picture }; },
+  async me({ db, user }) { const photo = (await one(db, 'SELECT version FROM user_photos WHERE user_id = ?', [user.id]))?.version || 0; return { photo, id: user.id, name: user.name, email: user.email, title: user.title, role: user.role, admin: !!user.is_admin, color: user.color, picture: user.picture }; },
   async perms(ctx) { const o = await ctx.org(); return { leader: o.leader, manage: o.canManage, configure: o.canConfigure, scope: o.scope.map(u => u.id), team: [...o.team] }; },
   // Names of the people this person works with, not a full staff directory.
   async users(ctx) {
@@ -24,7 +25,8 @@ const SLICES = {
     if (o.canConfigure) o.users.forEach(u => ids.add(u.id));
     for (const t of await ctx.tasks()) { ids.add(t.assignee_id); ids.add(t.creator_id); }
     for (const c of await ctx.items()) if (c.user_id) ids.add(c.user_id);
-    return o.users.filter(u => ids.has(u.id)).map(({ status, ...u }) => ({ ...u, off: status !== 'active' }));
+    const photos = new Map((await rows(ctx.db, 'SELECT user_id, version FROM user_photos')).map(p => [p.user_id, p.version]));
+    return o.users.filter(u => ids.has(u.id)).map(({ status, ...u }) => ({ ...u, off: status !== 'active', photo: photos.get(u.id) || 0 }));
   },
   async units(ctx) {
     const o = await ctx.org(), full = o.canConfigure;
@@ -80,6 +82,25 @@ const SLICES = {
   async apps(ctx) {
     const list = await rows(ctx.db, 'SELECT a.id, a.name, a.descr, a.icon, a.color, a.roles, a.sso_url, c.client_id FROM apps a LEFT JOIN oauth_clients c ON c.app_id = a.id WHERE a.active = 1 ORDER BY a.sort, a.name');
     return list.filter(a => allowed(a, ctx.user)).map(a => ({ id: a.id, name: a.name, desc: a.descr, icon: a.icon, color: a.color, sso: !!(a.client_id && a.sso_url) }));
+  },
+  // Everyone reads their own timetable. Managers also read their team's; leadership and administrators read and change all.
+  async timetable(ctx) {
+    const o = await ctx.org(), edit = canSchedule(o, ctx.user);
+    const people = o.users.filter(u => u.status === 'active' && (edit || u.id === ctx.user.id || (o.canManage && o.team.has(u.id))));
+    const ids = people.map(u => u.id);
+    const units = o.units.filter(u => u.members.some(m => ids.includes(m))).map(u => ({ id: u.id, name: u.name }));
+    return {
+      edit,
+      terms: await rows(ctx.db, 'SELECT id, name, from_day AS `from`, to_day AS `to` FROM terms ORDER BY from_day'),
+      lessons: await rows(ctx.db, `SELECT id, user_id AS user, term_id AS term, day, first_period AS first, last_period AS last, subject, cls, kind FROM lessons WHERE user_id IN (${placeholders(ids)})`, ids),
+      people: edit || o.canManage ? people.map(u => ({ id: u.id, name: u.name, role: u.role, units: o.units.filter(x => x.members.includes(u.id)).map(x => x.id) })) : [],
+      units: edit || o.canManage ? units : [],
+    };
+  },
+  async money(ctx) {
+    const list = await rows(ctx.db, 'SELECT id, day, data FROM money_entries WHERE user_id = ? ORDER BY day DESC, created_at DESC LIMIT 2000', [ctx.user.id]);
+    const b = await one(ctx.db, 'SELECT data FROM money_budgets WHERE user_id = ?', [ctx.user.id]);
+    return { tx: list.map(x => ({ id: x.id, date: x.day, ...open(ctx.config.key, 'money', x.data) })).filter(x => x.amount), budgets: (b && open(ctx.config.key, 'budget', b.data)) || {} };
   },
   async google(ctx) { const g = await one(ctx.db, 'SELECT scopes FROM google_links WHERE user_id = ?', [ctx.user.id]); return { ready: !!ctx.config.google.clientId, services: g ? g.scopes.split(' ') : [] }; },
 };

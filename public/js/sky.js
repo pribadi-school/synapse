@@ -41,7 +41,7 @@ function skyHTML(p,w,style){
  }
  const n={sunny:2,partly:5,cloudy:9,rain:10,storm:11}[w];
  const fill=w==='storm'?(night?'#2b3048':'#6d7890'):w==='rain'?(night?'#39405c':'#9aa7bf'):night?'#3b4274':p==='dusk'?'#d9a0a8':'#ffffff';
- h+=Array.from({length:n},(_,i)=>`<div class="cloud" style="--x:${Math.round(rnd(i+21)*90)};top:${2+rnd(i+3)*30}%;width:${150+rnd(i+11)*190}px;opacity:${(clear?.6:.75)+rnd(i)*.25};animation-duration:${90+rnd(i+5)*110}s;animation-delay:${-(i/n)*180-rnd(i)*20}s">${cloudSVG(fill)}</div>`).join('');
+ h+=Array.from({length:n},(_,i)=>`<div class="cloud" style="--x:${Math.round(rnd(i+21)*90)};top:${2+rnd(i+3)*30}%;width:${150+rnd(i+11)*190}px;opacity:${(clear?.6:(w==='rain'||w==='storm')&&p!=='night'&&p!=='dusk'?.4:.75)+rnd(i)*.25};animation-duration:${90+rnd(i+5)*110}s;animation-delay:${-(i/n)*180-rnd(i)*20}s">${cloudSVG(fill)}</div>`).join('');
  if(!night&&clear)h+=`<div class="flock">${[[0,0],[34,14],[-30,20],[62,34]].map(([x,y],i)=>`<svg style="left:${x}px;top:${y}px" width="24" height="12" viewBox="0 0 24 12"><path class="wing" style="animation-delay:${-i*.17}s" d="M1 7q6-8 11 0q5-8 11 0" fill="none" stroke="#3f3d63" stroke-width="2" stroke-linecap="round"/></svg>`).join('')}</div>`;
  let back='';
  if(style==='city'){let x=0,i=0;while(x<1000){const bw=34+(i*17)%40,bh=90+(i*67)%190;back+=`<rect x="${x}" y="${420-bh}" width="${bw-4}" height="${bh+200}" rx="4" fill="${c[2]}"/>`;if(night||p==='dusk')for(let y=436-bh;y<390;y+=26)back+=`<rect x="${x+8}" y="${y}" width="6" height="10" fill="#ffdc8a" opacity=".75"/>`;x+=bw;i++}}
@@ -51,6 +51,13 @@ function skyHTML(p,w,style){
  h+=tree(88,9,150,0)+tree(94,6,100,-2)+tree(17,7,90,-1)+tree(62,4,70,-3);
  if(style==='garden')h+=tree(41,5,120,-1.5)+tree(75,12,80,-2.5);
  if(night&&clear)h+=Array.from({length:14},(_,i)=>`<i class="fly" style="left:${rnd(i+40)*100}%;bottom:${rnd(i+60)*24}%;animation-delay:${-rnd(i)*9}s"></i>`).join('');
+ const wet=w==='rain'||w==='storm';
+ if(wet){
+  /* darker ground, mist in the valleys and puddles with spreading rings */
+  h+=`<svg class="land wet" viewBox="0 0 1000 600" preserveAspectRatio="none"><path fill="#0d1b3a" opacity="${w==='storm'?.28:.16}" d="M0 390Q190 310 420 388T790 370T1000 350V600H0Z"/><g class="mist" fill="#e8eefb" opacity="${night?.14:.34}"><ellipse cx="300" cy="372" rx="380" ry="24"/><ellipse cx="820" cy="348" rx="300" ry="20"/></g>${[[150,548,74],[430,566,96],[700,540,62],[900,572,70]].map(([x,y,r],i)=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r/9}" fill="${c[1]}" opacity=".55"/>${[0,1].map(k=>`<ellipse class="ripple" style="animation-delay:${-(i*.37+k*.8)}s" cx="${x+(k?r*.35:-r*.3)}" cy="${y}" rx="${r*.3}" ry="${r/28}" fill="none" stroke="#fff" stroke-width="1.5"/>`).join('')}`).join('')}</svg>`;
+ }
+ if(w==='cloudy')h+=`<svg class="land" viewBox="0 0 1000 600" preserveAspectRatio="none"><g class="shade" fill="#1b2747" opacity=".12"><ellipse cx="240" cy="470" rx="260" ry="60"/><ellipse cx="760" cy="420" rx="240" ry="44"/></g></svg>`;
+ if(!night&&w==='sunny')h+='<div class="warm"></div>';
  return h;
 }
 let skyKey='';
@@ -58,7 +65,7 @@ function updateSky(){
  const p=shownPeriod(),w=shownWx(),st=prefs().scene,key=p+w+st;
  if(key===skyKey)return;skyKey=key;
  const root=document.getElementById('sky'),layer=document.createElement('div');
- layer.className='skylayer';layer.innerHTML=skyHTML(p,w,st);
+ layer.className='skylayer';layer.dataset.wx=w;layer.innerHTML=skyHTML(p,w,st);
  const old=[...root.querySelectorAll('.skylayer')];root.insertBefore(layer,root.querySelector('canvas'));
  setTimeout(()=>old.forEach(o=>o.remove()),old.length?1500:0);
  setRain(w==='storm'?260:w==='rain'?150:0,w);
@@ -102,11 +109,11 @@ function hero(){
  return`<section class="hero" data-key="hero">
  <div class="greet"><h1>${g}, ${esc(first(me()))}.</h1><p>${open?`You have ${open} open task${open>1?'s':''}. One step at a time.`:'Your list is clear. Enjoy the calm.'}</p></div>
  <div class="hero-row">
-  <div class="panel datetime">
+  <div class="datetime">
    <div class="clock" role="timer"><span id="clock">${two(h)}:${two(m)}</span><span class="secs" id="secs">${two(s)}</span></div>
    <div class="date"><b>${f({weekday:'long'})}</b><span>${f({day:'numeric',month:'long',year:'numeric'})}</span><span class="muted small">Depok, West Indonesia Time (WIB)</span></div>
   </div>
-  ${W?`<div class="panel weather">
+  ${W?`<div class="weather">
    <div class="now" data-key="now-${day}-${w}-${night}">${wxIcon(w,night&&!day,68)}<div><b class="temp">${day?wd.hi:W.now.temp}°</b></div><div class="grow"><b>${wxName(w,night&&!day)}</b><br><span class="small muted">High ${wd.hi}°, low ${wd.lo}°<br>${wd.rain}% chance of rain</span></div></div>
    <div class="days">${W.days.map((d,i)=>`<button class="${i===day&&!UI.wx?'on':''}" data-act="wxday" data-id="${i}" aria-label="${fmt(d.date)}: ${WX[d.kind]}"><span>${i?fmt(d.date).slice(0,3):'Today'}</span>${wxIcon(d.kind,false,30)}<b>${d.hi}°</b></button>`).join('')}</div>
    <span class="small muted">${W.source==='google'?'Depok forecast. Source: Includes weather data from Google.':'Depok forecast by Open-Meteo'}</span>

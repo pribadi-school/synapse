@@ -60,13 +60,14 @@ function need(){
 }
 
 const A={
+ ...schoolActions,...readerActions,...moneyActions,...extraActions,
  nav(id){UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
  dock(id){if(id==='home'){UI.sub=null;A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
  scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},wxday(id){UI.wxDay=+id;UI.wx=null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},
  widgets(){UI.modal={type:'widgets'}},wtoggle(id){const w=prefs().widgets;w[id]=w[id]===false;savePrefs()},
  fav(id){prefs().favs[id]=!prefs().favs[id];savePrefs()},
- async signout(){flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
+ async signout(){Music.stop();Reader.close();flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
  async alerts(){if(!prefs().alerts){if(!('Notification'in window))return toast('This browser has no notifications');if(await Notification.requestPermission()!=='granted')return toast('Allow notifications for this site in your browser first')}prefs().alerts=!prefs().alerts;savePrefs()},
  async dose(i){const h=habits().find(x=>x.type==='med'),on=!h.taken[i];h.taken[i]=on;h.value+=on?1:-1;if(on)UI.pop={type:'med',i:+i,done:h.value>=h.target};render();await sync('POST',`/habits/${h.id}/dose`,{dose:+i})},editmed(){UI.modal={type:'med'}},
  filter(id){UI.filter=id},open(id){UI.modal=null;UI.drawer=id},close(){UI.drawer=null},closem(){UI.modal=null},
@@ -131,6 +132,7 @@ async function coverOf(file){
 
 /* forms: a returned promise keeps the form locked until the server has answered */
 const F={
+ ...schoolForms,...moneyForms,
  async med(d){const h=habits().find(x=>x.type==='med');await sync('PUT',`/habits/${h.id}/med`,{name:d.name,doses:[0,1,2,3].map(i=>d['t'+i]).filter(Boolean)});UI.modal=null;toast('Medication saved')},
  async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review};if(m.id)await sync('PUT','/tasks/'+m.id,b);else await sync('POST','/tasks',m.delegate?b:{...b,assignee:undefined});UI.modal=null;toast(m.id?'Changes saved':m.delegate?'Delegated to '+user(d.assignee).name:'Task created')},
  async event(d){const m=UI.modal,clash=events().some(e=>!e.allDay&&e.date===d.date&&e.start<d.end&&d.start<e.end);await sync('POST','/events',{...d,meet:!!d.meet,kind:m.kind||'meeting',task:m.taskId});UI.modal=null;toast(clash?'Added. It overlaps another event.':'Event added')},
@@ -187,9 +189,19 @@ document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k
  if(k==='progress')task(el.dataset.id).progress=+el.value;
  if(k==='page')S.books.find(b=>b.id===el.dataset.id).page=+el.value;
  if(k==='people')UI.people=el.value;
+ if(k==='vol'){Music.volume(+el.value);return}
  if(k==='color'){const c=[...colors()];c[el.dataset.id]=el.value;prefs().custom=c;savePrefs()}
  render()});
 document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=el.dataset.id,v=el.value;
+ if(el.dataset.input==='vol')return savePrefs();
+ if(el.dataset.file){
+  if(el.dataset.file==='photo'){readPhoto(el.files[0]);el.value=''}
+  if(el.dataset.file==='epub'&&el.files[0]){addEpub(el.files[0]);el.value=''}
+  if(el.dataset.file==='audio'){Music.add(el.files);el.value='';render()}
+  if(el.dataset.file==='csv')run(()=>schoolChange('',el));
+  return}
+ if(['tuser','fdate','fper','funit','tfrom','tto'].includes(k))return run(()=>schoolChange(k,el));
+ if(k==='txfund'||k==='rperiod'){UI[k]=v;return render()}
  if(el.dataset.input==='progress')return run(()=>sync('POST',`/tasks/${id}/progress`,{value:+v}));
  if(el.dataset.input==='page')return run(()=>setPage(id,+v));
  const C={bnotes:()=>sync('PATCH','/books/'+id,{notes:v}),bquote:()=>sync('PATCH','/books/'+id,{quote:v}),blink:()=>sync('PATCH','/books/'+id,{link:v}),
@@ -210,7 +222,7 @@ function take(st){
  if(known)S.notifs.filter(n=>!n.read&&!known.has(n.id)).slice(0,3).forEach(n=>alertUser(n.text));lastSync=Date.now();
 }
 async function refresh(){try{const j=await api('GET','/state');take(j);render()}catch(e){if(!e.status)toast(e.message)}}
-const busy=()=>UI.modal||UI.breath.on||pending||document.activeElement?.matches('input,textarea,select');
+const busy=()=>DRAG.on||UI.modal||UI.breath.on||pending||document.activeElement?.matches('input,textarea,select');
 function alertUser(text){toast(text);if(prefs().alerts&&'Notification'in window&&Notification.permission==='granted')try{new Notification('Pribadi Synapse',{body:text,icon:'/img/apple-touch-icon.png'})}catch(e){/* some phones only allow this from a service worker */}}
 function remind(now){
  S.tasks.filter(t=>t.assignee===S.me.id&&t.status!=='completed'&&t.reminder===today()+' '+now).forEach(t=>alertUser('Reminder: '+t.title.replace(/^Reminder: /,'')));

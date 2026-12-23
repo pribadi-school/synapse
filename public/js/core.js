@@ -60,5 +60,5 @@ const myTasks=()=>S.tasks.filter(t=>t.assignee===S.me.id);
 const overdue=t=>t.status!=='completed'&&t.due<today();
 const unitsOf=id=>S.units.filter(u=>u.members.includes(id)||u.heads.includes(id));
 /* Synapse events plus Google Calendar, without counting an event that exists in both twice. */
-const events=()=>{const own=new Set(S.events.map(e=>e.google).filter(Boolean));return[...S.events,...(S.gevents||[]).filter(e=>!own.has(e.google))].sort((a,b)=>a.date+a.start>b.date+b.start?1:-1)};
+const events=()=>{const own=new Set(S.events.map(e=>e.google).filter(Boolean));return[...S.events,...myLessons(),...(S.gevents||[]).filter(e=>!own.has(e.google))].sort((a,b)=>a.date+a.start>b.date+b.start?1:-1)};
 const span=e=>e.allDay?'All day':`${e.start}–${e.end}`;

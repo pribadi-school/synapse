@@ -129,6 +129,17 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
     if (b.task) { await db('UPDATE tasks SET schedule = ? WHERE id = ?', [e.date + ' ' + e.start, b.task]); await log(pool, { id: b.task }, req, 'Work time scheduled'); }
     send(req, res, 'events', 'tasks');
   });
+  r.patch('/events/:id', async (req, res) => {
+    const e = await one(pool, 'SELECT * FROM events WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]) || no();
+    const n = { title: e.title, date: date(req.body.date), start: time(req.body.start, 'Start'), end: time(req.body.end, 'End') };
+    if (n.end <= n.start) throw new ApiError(400, 'End time must be after start time');
+    const { google: link } = await slices(config, pool, req.user, ['google']);
+    if (e.google_id && link.services.includes('calendar')) await google.moveEvent(req.user.id, e.google_id, n);
+    await db('UPDATE events SET day = ?, start_at = ?, end_at = ? WHERE id = ?', [n.date, n.start, n.end, e.id]);
+    // a task planned at the old time follows the block
+    await db('UPDATE tasks SET schedule = ? WHERE assignee_id = ? AND schedule = ? AND ? = CONCAT(\'Focus: \', title)', [n.date + ' ' + n.start, req.user.id, e.day + ' ' + e.start_at.slice(0, 5), e.title]);
+    send(req, res, 'events', 'tasks');
+  });
   r.delete('/events/:id', async (req, res) => {
     const e = await one(pool, 'SELECT * FROM events WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]) || no();
     const { google: link } = await slices(config, pool, req.user, ['google']);
@@ -209,7 +220,7 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   r.delete('/resources/:id', async (req, res) => { await db('DELETE FROM resources WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]); send(req, res, 'resources'); });
   r.put('/prefs', async (req, res) => {
     const b = req.body, hex = v => /^#[0-9a-f]{6}$/i.test(v), bools = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 40).filter(([k, v]) => /^[\w-]{1,32}$/.test(k) && typeof v === 'boolean'));
-    const clean = { palette: str(b.palette || 'Landscape', 'Palette', 30), mode: pick(b.mode || 'auto', 'Mode', ['auto', 'light', 'dark']), motion: pick(b.motion || 'full', 'Motion', ['full', 'calm', 'off']), scene: pick(b.scene || 'mountain', 'Scene', ['mountain', 'garden', 'city']), mini: !!b.mini, alerts: !!b.alerts, custom: Array.isArray(b.custom) && b.custom.length === 4 && b.custom.every(hex) ? b.custom : null, widgets: bools(b.widgets), favs: bools(b.favs) };
+    const clean = { palette: str(b.palette || 'Landscape', 'Palette', 30), mode: pick(b.mode || 'auto', 'Mode', ['auto', 'light', 'dark']), motion: pick(b.motion || 'full', 'Motion', ['full', 'calm', 'off']), scene: pick(b.scene || 'mountain', 'Scene', ['mountain', 'garden', 'city']), mini: !!b.mini, alerts: !!b.alerts, custom: Array.isArray(b.custom) && b.custom.length === 4 && b.custom.every(hex) ? b.custom : null, widgets: bools(b.widgets), favs: bools(b.favs), volume: b.volume === undefined ? 50 : int(b.volume, 'Volume', 0, 100), reader: { size: int(b.reader?.size ?? 18, 'Text size', 14, 30), tone: pick(b.reader?.tone || 'sepia', 'Page colour', ['light', 'sepia', 'dark']) } };
     await db('REPLACE INTO prefs (user_id, data) VALUES (?, ?)', [req.user.id, JSON.stringify(clean)]); res.json({});
   });
   // Quick Capture saves its reviewed items together: all of them or none.
@@ -235,6 +246,8 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   r.get('/google/drive', async (req, res) => res.json({ files: await google.drive(req.user.id, String(req.query.q || '').slice(0, 100)) }));
   r.get('/google/tasks', async (req, res) => res.json({ gtasks: await google.tasks(req.user.id) }));
   r.delete('/google', async (req, res) => { await google.disconnect(req.user.id); send(req, res, 'google'); });
+
+  require('./school').mount(r, { pool, config, org, send });
 
   /* ---------- organization ---------- */
   const ORG = ['units', 'users', 'perms', 'tasks'];
