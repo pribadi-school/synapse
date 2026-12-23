@@ -18,15 +18,16 @@ function mount(r, { pool }) {
     return Object.assign(room, { mine: room.owner_id === req.user.id, moderates: room.owner_id === req.user.id || (!room.private && !!req.user.is_admin) });
   }
   const list = async req => ({
-    rooms: (await db(`SELECT r.id, r.name, r.about, r.private, r.owner_id, u.name AS owner, (SELECT COUNT(*) FROM room_posts p WHERE p.room_id = r.id) AS posts
+    rooms: (await db(`SELECT r.id, r.name, r.about, r.private, r.owner_id, r.book_id, r.book_title, u.name AS owner, (SELECT COUNT(*) FROM room_posts p WHERE p.room_id = r.id) AS posts
       FROM rooms r JOIN users u ON u.id = r.owner_id LEFT JOIN room_members m ON m.room_id = r.id AND m.user_id = ?
       WHERE r.private = 0 OR m.user_id IS NOT NULL ORDER BY COALESCE((SELECT MAX(p.created_at) FROM room_posts p WHERE p.room_id = r.id), r.created_at) DESC, r.name`, [req.user.id]))
-      .map(x => ({ id: x.id, name: x.name, about: x.about, private: !!x.private, owner: x.owner, mine: x.owner_id === req.user.id, posts: Number(x.posts) })),
+      .map(x => ({ id: x.id, name: x.name, about: x.about, private: !!x.private, owner: x.owner, book: x.book_id, bookTitle: x.book_title, mine: x.owner_id === req.user.id, posts: Number(x.posts) })),
   });
   async function detail(req, room) {
     const members = room.private ? await db('SELECT u.id, u.name FROM room_members m JOIN users u ON u.id = m.user_id WHERE m.room_id = ? ORDER BY u.name', [room.id]) : [];
-    const posts = await db('SELECT p.id, p.user_id, u.name, p.body, p.created_at FROM room_posts p JOIN users u ON u.id = p.user_id WHERE p.room_id = ? ORDER BY p.id DESC LIMIT 200', [room.id]);
-    return { room: { id: room.id, name: room.name, about: room.about, private: !!room.private, owner: room.owner_id, mine: room.mine, moderates: room.moderates, members, posts: posts.reverse().map(p => ({ id: p.id, user: p.user_id, name: p.name, body: p.body, at: p.created_at })) } };
+    const posts = await db('SELECT p.*, u.name FROM room_posts p JOIN users u ON u.id = p.user_id WHERE p.room_id = ? ORDER BY p.id DESC LIMIT 300', [room.id]);
+    return { room: { id: room.id, name: room.name, about: room.about, private: !!room.private, owner: room.owner_id, mine: room.mine, moderates: room.moderates, members, book: room.book_id, bookTitle: room.book_title,
+      posts: posts.reverse().map(p => ({ id: p.id, user: p.user_id, name: p.name, body: p.body, at: p.created_at, reply: p.reply_to, quote: p.quote, kind: p.mark_kind, chapter: p.chapter, start: p.start_at, end: p.end_at })) } };
   }
   async function invite(c, req, room, people) {
     for (const id of people) {
@@ -42,6 +43,9 @@ function mount(r, { pool }) {
   r.get('/rooms/:id', async (req, res) => res.json(await detail(req, await roomFor(req))));
   r.post('/rooms', async (req, res) => {
     const b = req.body, room = { id: newId(), name: str(b.name, 'Room name', 80), about: str(b.about, 'Description', 300, false), private: b.private ? 1 : 0, owner_id: req.user.id };
+    const book = await one(pool, 'SELECT id, title FROM library_books WHERE id = ?', [str(b.book, 'Book', 16)]);
+    if (!book) throw new ApiError(400, 'Choose a book from the library for this room');
+    Object.assign(room, { book_id: book.id, book_title: book.title });
     await tx(pool, async c => {
       await rows(c, 'INSERT INTO rooms SET ?', [room]);
       await rows(c, 'INSERT INTO room_members (room_id, user_id) VALUES (?,?)', [room.id, req.user.id]);
@@ -51,7 +55,22 @@ function mount(r, { pool }) {
   });
   r.post('/rooms/:id/posts', async (req, res) => {
     const room = await roomFor(req);
-    await db('INSERT INTO room_posts (room_id, user_id, body) VALUES (?,?,?)', [room.id, req.user.id, str(req.body.body, 'Message', 2000)]);
+    const body = str(req.body.body, 'Message', 2000);
+    let reply = null;
+    if (req.body.reply) {
+      const top = await one(pool, 'SELECT id, reply_to FROM room_posts WHERE id = ? AND room_id = ?', [int(req.body.reply, 'Message', 1, 4e9), room.id]) || gone();
+      reply = top.reply_to || top.id;
+    }
+    await db('INSERT INTO room_posts (room_id, user_id, body, reply_to) VALUES (?,?,?,?)', [room.id, req.user.id, body, reply]);
+    res.json(await detail(req, room));
+  });
+  // Copies one of your own highlights or bookmarks into the room, where everyone in it can read and answer it.
+  r.post('/rooms/:id/share', async (req, res) => {
+    const room = await roomFor(req);
+    const m = await one(pool, 'SELECT * FROM book_marks WHERE id = ? AND user_id = ?', [str(req.body.mark, 'Highlight', 16), req.user.id]) || gone();
+    const book = await one(pool, 'SELECT title, author FROM library_books WHERE id = ?', [room.book_id]);
+    if (!book || m.book !== `${book.title} | ${book.author}`.slice(0, 160).trim()) throw new ApiError(400, 'That highlight is from a different book');
+    await db('INSERT INTO room_posts SET ?', [{ room_id: room.id, user_id: req.user.id, body: str(req.body.comment, 'Comment', 2000, false) || m.note, quote: m.body || 'Bookmarked page', mark_kind: m.kind, chapter: m.chapter, start_at: m.start_at, end_at: m.end_at }]);
     res.json(await detail(req, room));
   });
   r.delete('/rooms/:id/posts/:post', async (req, res) => {

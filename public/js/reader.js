@@ -124,7 +124,7 @@ function shelfCard(){
 }
 /* The reading screen. Tap the middle to show or hide the bars, tap or swipe the sides to turn. */
 const Reader=(()=>{
- let root,book,meta,marks,busy=false,page=0,pages=1,timer,saveTimer;
+ let root,book,meta,marks,visiting=false,busy=false,page=0,pages=1,timer,saveTimer;
  const DEFAULTS={size:18,tone:'sepia',turn:'flip',font:'fraunces',line:'normal',margin:'normal',justify:false,bg:'#e8f0e4'};
  const THEMES={light:['Original','#ffffff','#1d1d1f'],sepia:['Paper','#f6eddc','#3d3022'],gray:['Quiet','#4a4a4d','#e8e8ea'],dark:['Night','#14151f','#d9dbe8'],black:['Black','#000000','#c9c9ce']};
  const FONTS={fraunces:['Fraunces','var(--serif)'],newyork:['New York','ui-serif,"New York","Iowan Old Style",serif'],georgia:['Georgia','Georgia,serif'],palatino:['Palatino','"Palatino Linotype",Palatino,"Book Antiqua",serif'],jakarta:['Jakarta','"Plus Jakarta Sans",sans-serif'],system:['System','-apple-system,system-ui,"Segoe UI",Roboto,sans-serif']};
@@ -151,7 +151,7 @@ const Reader=(()=>{
  const step=()=>viewEl().clientWidth+parseFloat(pageEl().style.columnGap||0);
  const shift=()=>`translateX(${-page*step()}px)`;
  const place=()=>{pageEl().style.transform=shift()};
- const keep=()=>keepPlace(meta);
+ const keep=()=>{if(!visiting)keepPlace(meta)};
  function status(){
   const v=viewEl();
   if(scrolling()){const room=v.scrollHeight-v.clientHeight;meta.pos=room>0?v.scrollTop/room:0;pages=Math.max(1,Math.ceil(v.scrollHeight/v.clientHeight));page=Math.min(pages-1,Math.round(meta.pos*(pages-1)))}
@@ -265,8 +265,10 @@ const Reader=(()=>{
  function close(){if(!root)return;marks?.stop();marks=null;leaveFull();keep();root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';render()}
  const onResize=()=>{clearTimeout(timer);timer=setTimeout(relayout,150)};
  dark.addEventListener?.('change',()=>root&&style());
- async function open(id){
-  meta=bookMeta(id);if(!meta)return;
+ /* target: a passage someone shared in a room. Looking at it does not move your own saved place. */
+ async function open(id,target){
+  if(!S.library&&!shelfBooks().some(b=>b.id===id))S.library=(await api('GET','/library')).books;
+  meta=bookMeta(id);if(!meta)return;visiting=!!target;
   const buf=await bookFile(meta);
   if(!buf){toast(meta.local?'The file is no longer in this browser. Upload it again.':'That book could not be downloaded. Try again.');return}
   try{book=await openBook(buf.slice(0))}catch(e){return toast(e.message)}
@@ -313,7 +315,8 @@ const Reader=(()=>{
     page=Math.max(0,Math.min(pages-1,Math.floor((el.getClientRects()[0].left-pageEl().getBoundingClientRect().left)/step())));place();status()};
    if(x.chapter===meta.chapter)reveal();else jump(x.chapter,0,0).then(reveal);
   };
-  marks=Marks({root,meta,titles:book.titles,pageEl,alive:()=>!!root,go:stepTo,
+  const guest=target&&target.kind==='highlight'?{id:'guest',kind:'highlight',chapter:target.chapter,start:target.start,end:target.end,color:'shared',note:''}:null;
+  marks=Marks({root,meta,guest,bookId:id,titles:book.titles,pageEl,alive:()=>!!root,go:stepTo,
    onPage:pos=>scrolling()?Math.abs(meta.pos-pos)<.5/pages:Math.min(pages-1,Math.round(pos*pages))===page,
    pageText(){const v=viewEl().getBoundingClientRect();const el=[...pageEl().querySelectorAll('p,h1,h2,h3,li,blockquote')].find(n=>[...n.getClientRects()].some(r=>r.right>v.left+4&&r.left<v.right-4&&r.bottom>v.top+4&&r.top<v.bottom));return(el?.textContent||'').trim().replace(/\s+/g,' ')}});
   root.addEventListener('change',e=>{e.stopPropagation();
@@ -324,7 +327,10 @@ const Reader=(()=>{
   let frame=0;viewEl().addEventListener('scroll',()=>{if(!scrolling()||busy||frame)return;frame=requestAnimationFrame(()=>{frame=0;if(root&&!busy)status()})},{passive:true});
   root.focus({preventScroll:true});
   await document.fonts?.ready;
-  jump(meta.chapter,meta.pos,0);
+  if(!target)return jump(meta.chapter,meta.pos,0);
+  const at=Math.min(book.spine.length-1,target.chapter);
+  if(target.kind==='bookmark')return jump(at,target.start/1e6,0);
+  meta.chapter=at;await jump(at,0,0);stepTo({id:'guest',chapter:at,kind:'highlight'});
  }
  document.addEventListener('keydown',e=>{if(!root||e.target.matches?.('input,textarea'))return;
   if((e.key==='f'||e.key==='F')&&!e.metaKey&&!e.ctrlKey)return toggleFull();

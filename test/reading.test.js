@@ -10,9 +10,12 @@ let app, dir;
 test.before(async () => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'books-')); app = await start('reading'); app.config.booksDir = dir; });
 test.after(async () => { await app.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
 
+const addBook = (id, title) => app.pool.query('INSERT INTO library_books (id, title, author, bytes, sha) VALUES (?,?,?,?,?)', [id, title, 'Someone', 1, id.padEnd(64, '0')]);
+
 test('a private room exists only for its members; a public one is open to staff', async () => {
+  await addBook('bk1', 'A Book');
   const owner = await app.as('teacher'), friend = await app.as('andi'), other = await app.as('arif'), boss = await app.as('div');
-  const id = (await owner('POST', '/api/rooms', { name: 'Poetry', private: true, invite: ['andi'] })).body.id;
+  const id = (await owner('POST', '/api/rooms', { name: 'Poetry', book: 'bk1', private: true, invite: ['andi'] })).body.id;
   assert.ok((await friend('GET', '/api/state')).body.notifs.some(n => n.text.includes('Poetry')));
   assert.equal((await friend('POST', `/api/rooms/${id}/posts`, { body: 'Hello' })).body.room.posts.length, 1);
   for (const c of [other, boss]) {
@@ -25,7 +28,7 @@ test('a private room exists only for its members; a public one is open to staff'
   await owner('DELETE', `/api/rooms/${id}/members/andi`);
   assert.equal((await friend('GET', '/api/rooms/' + id)).status, 404);
 
-  const open = (await owner('POST', '/api/rooms', { name: 'Open shelf' })).body.id;
+  const open = (await owner('POST', '/api/rooms', { name: 'Open shelf', book: 'bk1' })).body.id;
   const post = (await other('POST', `/api/rooms/${open}/posts`, { body: 'Hi' })).body.room.posts[0];
   assert.equal((await friend('DELETE', `/api/rooms/${open}/posts/${post.id}`)).status, 404);
   assert.equal((await owner('DELETE', `/api/rooms/${open}/posts/${post.id}`)).status, 200);
@@ -55,10 +58,25 @@ test('an uploaded book is readable by all staff and removable by its uploader or
   const { id } = up.body;
   assert.equal((await upload(a, 'title=Again', epub)).body.existing, true);
   assert.equal((await upload(a, 'title=Bad', Buffer.alloc(300, 2))).status, 400);
-  assert.equal((await b('GET', '/api/library')).body.books[0].title, 'Shared');
+  assert.ok((await b('GET', '/api/library')).body.books.some(x => x.id === id && x.title === 'Shared'));
   assert.equal((await b('GET', `/api/library/${id}/file`)).status, 200);
   assert.equal((await fetch(app.base + `/api/library/${id}/file`)).status, 401);
   assert.equal((await b('DELETE', '/api/library/' + id)).status, 403);
   assert.equal((await boss('DELETE', '/api/library/' + id)).status, 200);
   assert.equal(fs.readdirSync(dir).length, 0);
+});
+
+test('a room is about a book; a shared highlight can be answered', async () => {
+  const a = await app.as('teacher'), b = await app.as('andi');
+  assert.equal((await a('POST', '/api/rooms', { name: 'No book' })).status, 400);
+  const id = (await a('POST', '/api/rooms', { name: 'About it', book: 'bk1' })).body.id;
+  const mark = (await a('POST', '/api/marks', { book: 'A Book | Someone', kind: 'highlight', chapter: 2, start: 5, end: 30, text: 'a fine line', note: 'why?' })).body.id;
+  const wrong = (await a('POST', '/api/marks', { book: 'Other | X', kind: 'highlight', chapter: 0, start: 1, end: 3, text: 'no' })).body.id;
+  assert.equal((await b('POST', `/api/rooms/${id}/share`, { mark })).status, 404, 'only your own marks can be shared');
+  assert.equal((await a('POST', `/api/rooms/${id}/share`, { mark: wrong })).status, 400);
+  const post = (await a('POST', `/api/rooms/${id}/share`, { mark })).body.room.posts[0];
+  assert.deepEqual([post.quote, post.body, post.chapter, post.start], ['a fine line', 'why?', 2, 5]);
+  const reply = (await b('POST', `/api/rooms/${id}/posts`, { body: 'Because', reply: post.id })).body.room.posts[1];
+  assert.equal(reply.reply, post.id);
+  assert.equal((await a('DELETE', `/api/rooms/${id}/posts/${post.id}`)).body.room.posts.length, 0);
 });

@@ -11,7 +11,7 @@ function Marks(c){
  function paint(){
   const page=c.pageEl();if(!page)return;
   page.querySelectorAll('mark[data-m]').forEach(m=>m.replaceWith(...m.childNodes));page.normalize();
-  for(const h of list.filter(x=>x.kind==='highlight'&&x.chapter===c.meta.chapter)){
+  for(const h of [...list,...(c.guest?[c.guest]:[])].filter(x=>x.kind==='highlight'&&x.chapter===c.meta.chapter)){
    let seen=0;
    for(const node of textNodes()){
     const from=Math.max(0,h.start-seen),to=Math.min(node.length,h.end-seen);seen+=node.length;
@@ -25,21 +25,21 @@ function Marks(c){
  const here=()=>list.find(x=>x.kind==='bookmark'&&x.chapter===c.meta.chapter&&c.onPage(x.start/1e6));
  function button(){const b=q('[data-r=mark]');if(!b)return;const on=!!here();b.classList.toggle('on',on);b.innerHTML=ic('bookmark-simple',on);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Remove bookmark':'Bookmark this page')}
  const send=async(method,path,body)=>{try{const j=await api(method,path,body);list=j.marks;return j}catch(e){toast(e.message||'That could not be saved')}};
- const hide=()=>{bar.hidden=true;picked=editing=null};
+ const hide=()=>{bar.hidden=true;picked=editing=sharing=null};
  const dots=cur=>MARK_COLORS.map(x=>`<button class="dot-c ${x}${x===cur?' on':''}" data-mk="color" data-v="${x}" aria-label="Highlight ${x}"></button>`).join('');
  function show(){
   const h=editing;
-  bar.innerHTML=h?`<div class="r-mark-row">${dots(h.color)}<span class="grow"></span><button data-mk="remove">Remove</button><button data-mk="close" aria-label="Close">✕</button></div><textarea id="r-note" rows="3" maxlength="2000" placeholder="Add a note" aria-label="Note">${esc(h.note)}</textarea><button class="r-save" data-mk="save">Save note</button>`
-   :`<div class="r-mark-row">${dots('')}<span class="grow"></span><button data-mk="note">${ic('note-pencil')} Note</button><button data-mk="close" aria-label="Close">✕</button></div>`;
+  bar.innerHTML=h?`<div class="r-mark-row">${dots(h.color)}<span class="grow"></span><button data-mk="discuss">Discuss</button><button data-mk="remove">Remove</button><button data-mk="close" aria-label="Close">✕</button></div><textarea id="r-note" rows="3" maxlength="2000" placeholder="Add a note" aria-label="Note">${esc(h.note)}</textarea><button class="r-save" data-mk="save">Save note</button>`
+   :`<div class="r-mark-row">${dots('')}<span class="grow"></span><button data-mk="note">${ic('note-pencil')} Note</button><button data-mk="discuss">${ic('chats-circle')} Discuss</button><button data-mk="close" aria-label="Close">✕</button></div>`;
   bar.hidden=false;
  }
  function selected(){
   const s=getSelection(),page=c.pageEl();
-  if(!page||!s.rangeCount||s.isCollapsed){if(!editing&&!bar.contains(document.activeElement)){bar.hidden=true;picked=null}return}
+  if(!page||!s.rangeCount||s.isCollapsed){if(!editing&&!sharing&&!bar.contains(document.activeElement)){bar.hidden=true;picked=null}return}
   const r=s.getRangeAt(0);if(!page.contains(r.startContainer)||!page.contains(r.endContainer))return;
   const start=offset(r.startContainer,r.startOffset),end=offset(r.endContainer,r.endOffset),text=r.toString().trim();
   if(!text||end<=start)return;
-  picked={start,end,text:text.slice(0,2000)};editing=null;show();
+  picked={start,end,text:text.slice(0,2000)};editing=sharing=null;show();
  }
  const onSelect=()=>{clearTimeout(timer);timer=setTimeout(selected,250)};
  document.addEventListener('selectionchange',onSelect);
@@ -48,6 +48,15 @@ function Marks(c){
   const j=await send('POST','/marks',{book:key,kind:'highlight',chapter:c.meta.chapter,...p,color});
   getSelection().removeAllRanges();if(j){paint();return list.find(x=>x.id===j.id)}
  }
+ /* which room about this book should the passage go to? */
+ let sharing=null;
+ async function pickRoom(h){
+  if(!S.library?.some(b=>b.id===c.bookId)){hide();return toast('Share this book with the library first')}
+  let rooms;try{rooms=(await api('GET','/rooms')).rooms.filter(r=>r.book===c.bookId)}catch(e){return toast(e.message)}
+  sharing=h;editing=picked=null;
+  bar.innerHTML=`<div class="r-mark-row"><b class="grow">Discuss in which room?</b><button data-mk="close" aria-label="Close">✕</button></div><p>Everyone in the room will see the passage and your note.</p>${rooms.map(r=>`<button data-mk="share" data-v="${r.id}">${esc(r.name)} (${r.private?'private':'public'})</button>`).join('')}<button data-mk="newroom">Start a public room for this book</button>`;
+  bar.hidden=false;
+ }
  bar.addEventListener('pointerdown',e=>{if(!e.target.closest('textarea'))e.preventDefault()});
  bar.addEventListener('click',async e=>{
   e.stopPropagation();const b=e.target.closest('[data-mk]');if(!b)return;const k=b.dataset.mk;
@@ -55,6 +64,12 @@ function Marks(c){
   if(k==='color'){if(editing){editing.color=b.dataset.v;const note=q('#r-note').value;await send('PATCH','/marks/'+editing.id,{color:b.dataset.v,note});paint();return hide()}await add(b.dataset.v);return hide()}
   if(k==='note'){const h=await add('yellow');if(h){editing=h;show();q('#r-note').focus()}return}
   if(k==='save'){await send('PATCH','/marks/'+editing.id,{note:q('#r-note').value});paint();hide();return toast('Note saved')}
+  if(k==='discuss'){
+   let h=editing;if(h){const note=q('#r-note').value;await send('PATCH','/marks/'+h.id,{note});paint()}else h=await add('yellow');
+   if(h)await pickRoom(h);return;
+  }
+  if(k==='share'){try{await api('POST',`/rooms/${b.dataset.v}/share`,{mark:sharing.id});toast('Shared with the room');hide()}catch(err){toast(err.message)}return}
+  if(k==='newroom'){try{const j=await api('POST','/rooms',{name:c.meta.title.slice(0,80),book:c.bookId});await api('POST',`/rooms/${j.id}/share`,{mark:sharing.id});S.rooms=null;toast('Public room started and passage shared');hide()}catch(err){toast(err.message)}return}
   if(k==='remove'){await send('DELETE','/marks/'+editing.id);paint();hide()}
  });
  function panel(){

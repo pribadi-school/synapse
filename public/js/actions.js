@@ -58,7 +58,7 @@ function need(){
  if(linked('tasks')&&v==='tasks')want('gtasks');
  if(S.me.admin&&v.startsWith('a_'))want('admin');
  if(v==='whitelist'&&canWhitelist())want('whitelist');
- if(v==='reading'&&!UI.room){want('rooms');want('library')}
+ if(v==='reading'){want('library');if(!UI.room)want('rooms')}
 }
 
 const A={
