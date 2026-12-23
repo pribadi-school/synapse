@@ -18,7 +18,7 @@ function theme(){
 }
 function shell(){
  const p=prefs(),mg=UI.ws==='management';
- const unread=S.notifs.filter(n=>!n.read).length,newd=myTasks().filter(t=>t.status==='assigned').length;
+ const unread=S.notifs.filter(n=>!n.read).length,newd=myTasks().filter(t=>t.status==='assigned'&&t.assignee===S.me.id).length;
  return`<div class="app ${p.mini?'mini':''} ${UI.open?'open':''}">
  <nav class="side" aria-label="Main"><div class="brand"><span class="mark"><img src="/img/emblem.png" alt=""></span><span class="lbl"><b>Pribadi Synapse</b><br><span class="small muted">Pribadi Depok School</span></span></div>
  ${canManage()?`<div class="switch ${mg?'mgmt':''}"><span></span><button class="${mg?'':'on'}" data-act="ws" data-id="personal">Personal</button><button class="${mg?'on':''}" data-act="ws" data-id="management">Management</button></div>`:''}
@@ -56,6 +56,7 @@ function render(){
  updateSky();patch($('#root'),shell());patch($('#dock'),dock());patch($('#layer'),drawer()+modal());
  if(changed){if(lastPage&&location.hash.slice(1)!==(page==='overview'?'':page))history[history.state?.layer?'replaceState':'pushState'](null,'',page==='overview'?'/':'#'+page);
   if(lastPage&&!still())$('#scroll .page')?.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE});lastPage=page;$('#scroll').scrollTop=0;document.title=(NAV.concat(MNAV,ANAV).flatMap(g=>g[1]).find(x=>x[0]===page)?.[1]||'Synapse')+' | Pribadi Synapse'}
+ document.querySelectorAll('.picker .count').forEach(n=>countPicked(n.closest('.picker')));
  need();
  motion();
  syncLayers();

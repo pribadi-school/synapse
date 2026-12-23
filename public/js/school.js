@@ -128,7 +128,7 @@ const schoolActions={
  exportcsv(){saveFile('synapse-schedules.csv',toCSV(exportRows()))},
  impcancel(){UI.imp=null},
  async impapply(){const d=UI.imp;if(!d?.summary||d.summary.errorCount)return;await lessonsDo('POST','/import',{rows:d.rows});UI.imp=null;UI.sched='table';toast('Schedules imported')},
- assignto(id){UI.modal={type:'task',delegate:true,to:id}}
+ assignto(id){UI.modal={type:'task',delegate:true,chosen:[id]};wantPeople()}
 };
 const schoolForms={
  async lesson(d){await lessonsDo('POST','/lessons',{...d,id:UI.modal.id,user:UI.tuser,term:UI.ttterm||currentTerm()});UI.modal=null;toast('Timetable saved')}

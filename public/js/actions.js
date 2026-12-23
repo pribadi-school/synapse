@@ -42,7 +42,7 @@ const adminDo=async(m,p,b)=>{const j=await api(m,'/admin'+p,b);S.admin=j.admin;r
 
 /* data that is only fetched when a screen needs it */
 const LOAD={
- emails:()=>api('GET','/google/mail'),files:()=>api('GET','/google/drive?q='+encodeURIComponent(UI.drive)),gtasks:()=>api('GET','/google/tasks'),admin:()=>api('GET','/admin'),whitelist:()=>api('GET','/whitelist'),rooms:()=>api('GET','/rooms'),library:()=>api('GET','/library').then(j=>({library:j.books})),
+ emails:()=>api('GET','/google/mail'),files:()=>api('GET','/google/drive?q='+encodeURIComponent(UI.drive)),gtasks:()=>api('GET','/google/tasks'),admin:()=>api('GET','/admin'),whitelist:()=>api('GET','/whitelist'),rooms:()=>api('GET','/rooms'),people:()=>api('GET','/people'),library:()=>api('GET','/library').then(j=>({library:j.books})),
  gevents:()=>api('GET','/google/events?around='+UI.month+'-15').then(j=>{const seen=new Map((S.gevents||[]).map(e=>[e.id,e]));const a=addDays(UI.month+'-15',-40),b=addDays(UI.month+'-15',45);for(const[k,e]of seen)if(e.date>=a&&e.date<=b)seen.delete(k);j.gevents.forEach(e=>seen.set(e.id,e));return{gevents:[...seen.values()]}})};
 const loading={};
 async function fetchPart(k){
@@ -62,7 +62,7 @@ function need(){
 }
 
 const A={
- ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...roomActions,
+ ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...roomActions,...peopleActions,
  account(){UI.account=!UI.account},
  nav(id){UI.room=null;S.room=null;if(id==='reading'){S.rooms=null;S.library=null}UI.account=false;UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
@@ -72,9 +72,9 @@ const A={
  fav(id){prefs().favs[id]=!prefs().favs[id];savePrefs()},
  async signout(){Music.stop();Reader.close();flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
  async alerts(){if(!prefs().alerts){if(!('Notification'in window))return toast('This browser has no notifications');if(await Notification.requestPermission()!=='granted')return toast('Allow notifications for this site in your browser first')}prefs().alerts=!prefs().alerts;savePrefs()},
- async dose(i){const h=habits().find(x=>x.type==='med'),on=!h.taken[i];h.taken[i]=on;h.value+=on?1:-1;if(on)UI.pop={type:'med',i:+i,done:h.value>=h.target};render();await sync('POST',`/habits/${h.id}/dose`,{dose:+i})},editmed(){UI.modal={type:'med'}},
+ async dose(i){const h=habits().find(x=>x.type==='med'),on=!h.taken[i];h.taken[i]=on;h.value+=on?1:-1;if(on)UI.pop={type:'med',i:+i,done:h.value>=h.target};render();await sync('POST',`/habits/${h.id}/dose`,{dose:+i})},editmed(){UI.modal={type:'med',meds:medDraft(habits().find(h=>h.type==='med')?.meds)}},
  filter(id){UI.filter=id},open(id){UI.modal=null;UI.drawer=id},close(){UI.drawer=null},closem(){UI.modal=null},
- new(){UI.modal={type:'task'}},delegate(){UI.modal={type:'task',delegate:true}},edit(id){UI.modal={type:'task',id,delegate:task(id).assignee!==S.me.id}},
+ new(){UI.modal={type:'task'};wantPeople()},delegate(){UI.modal={type:'task',delegate:true};wantPeople()},edit(id){UI.modal={type:'task',id,delegate:task(id).assignee!==S.me.id};wantPeople()},
  deltask(id){confirmBox('Delete this task?',task(id).assignee!==task(id).creator?'This removes it for the assignee too.':'This cannot be undone.','Delete task',async()=>{await sync('DELETE','/tasks/'+id);UI.drawer=null;toast('Task deleted')})},
  quick(id){const t=task(id);if(t.status==='completed')return t.review&&t.creator!==S.me.id?toast('This task was approved and is closed'):step(id,'reopen','Task reopened');if(t.status==='assigned')return A.ack(id);if(t.status==='in_review')return toast('Waiting for review');if(t.status==='blocked')return toast('Resume the task first');return finish(t)},
  ack(id){return step(id,'ack','Task acknowledged')},finish(id){return finish(task(id))},block(id){return step(id,'block','Marked as blocked')},unblock(id){return step(id,'unblock','Work resumed')},
@@ -100,7 +100,7 @@ const A={
  tfull(id){const t=S.targets.find(x=>x.id===id),v=(prog()[id]||0)>=t.target?0:t.target;prog()[id]=v;render();return sync('POST',`/targets/${id}/progress`,{value:v})},
  async ackt(){if(S.progress.acked)return;await sync('POST','/targets/ack',{});toast('School targets acknowledged')},
  deltarget(id){confirmBox('Remove this target?','It disappears from everyone’s weekly list, with its history.','Remove target',()=>sync('DELETE','/targets/'+id))},
- newtarget(){UI.modal={type:'target'}},newproject(){UI.modal={type:'project'}},project(id){UI.modal={type:'project-view',id}},projecttask(id){UI.modal={type:'task',delegate:true,project:id}},
+ newtarget(){UI.modal={type:'target'}},newproject(){UI.modal={type:'project'};wantPeople()},project(id){UI.modal={type:'project-view',id}},projecttask(id){UI.modal={type:'task',delegate:true,project:id,chosen:S.projects.find(p=>p.id===id)?.members.filter(u=>u!==S.me.id)};wantPeople()},
  book(id){UI.book=id},newbook(){UI.modal={type:'book'}},
  readmore(id,el){return setPage(id,S.books.find(b=>b.id===id).page+ +el.dataset.n)},
  delbook(id){confirmBox('Remove this book?','Its notes and reading history are removed too.','Remove book',async()=>{await sync('DELETE','/books/'+id);UI.book=null})},
@@ -136,9 +136,13 @@ async function coverOf(file){
 /* forms: a returned promise keeps the form locked until the server has answered */
 const F={
  async announce(d){const j=await api('POST','/announcements',{text:d.text,level:d.level,teachers:!!d.teachers});UI.modal=null;toast(`Sent to ${j.sent} ${j.sent===1?'person':'people'}`)},
- ...schoolForms,...moneyForms,...whitelistForms,...roomForms,
- async med(d){const h=habits().find(x=>x.type==='med');await sync('PUT',`/habits/${h.id}/med`,{name:d.name,doses:[0,1,2,3].map(i=>d['t'+i]).filter(Boolean)});UI.modal=null;toast('Medication saved')},
- async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review,schoolwork:!!d.schoolwork};if(m.id)await sync('PUT','/tasks/'+m.id,b);else await sync('POST','/tasks',m.delegate?b:{...b,assignee:undefined});UI.modal=null;toast(m.id?'Changes saved':m.delegate?'Delegated to '+user(d.assignee).name:'Task created')},
+ ...schoolForms,...moneyForms,...whitelistForms,...roomForms,...peopleForms,
+ async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review,schoolwork:!!d.schoolwork,together:!!d.together},to=chosenFrom(d,'u'),mates=chosenFrom(d,'c');
+  if(m.delegate&&!m.id){if(!to.length)return toast('Choose at least one person');b.assignees=to}
+  // names that have not loaded yet must not be read as "nobody"
+  if(S.people&&(m.id?S.tasks.find(t=>t.id===m.id)?.creator===S.me.id:!m.delegate))b.collaborators=mates;
+  if(m.id)await sync('PUT','/tasks/'+m.id,b);else await sync('POST','/tasks',b);UI.modal=null;
+  toast(m.id?'Changes saved':!m.delegate?'Task created':to.length>1?`Delegated to ${to.length} people`:'Delegated to '+user(to[0]).name)},
  async event(d){const m=UI.modal;if(m.id){
   const own=S.events.find(x=>x.id===m.id),v={title:d.title,date:d.date,start:d.start,end:d.end};
   if(own){await sync('PATCH','/events/'+m.id,v);if(own.google)S.gevents=null}else{await api('PATCH','/google/events/'+encodeURIComponent(m.id.slice(2)),v);S.gevents=null}
@@ -153,7 +157,6 @@ const F={
  async book(d){const had=new Set(S.books.map(b=>b.id));await sync('POST','/books',{...d,cover:await coverOf(d.cover)});UI.book=S.books.find(b=>!had.has(b.id))?.id;UI.modal=null;toast('Book added')},
  async habit(d){await sync('POST','/habits',{name:d.name,target:d.target,unit:d.unit,freq:d.freq,reminder:d.rem});UI.modal=null},
  async target(d){await sync('POST','/targets',{...d,official:!!d.official});UI.modal=null},
- async project(d){await sync('POST','/projects',d);UI.modal=null;toast('Project created. Choose it when you delegate a task.')},
  async unit(d,f){await sync('POST','/units',{name:d.name,parent:UI.unit});f.reset();toast('Sub-division created')},
  capture(d,f){UI.capture=parse(d.text);if(!UI.capture.length){UI.capture=null;toast('Type at least one item')}else{UI.modal={type:'capture'};f.reset()}},
  async review(d){const items=UI.capture.map((_,i)=>({type:d['type'+i],title:d['title'+i].trim(),date:d['date'+i]||today(),time:d['time'+i]})).filter(i=>i.type!=='Skip'&&i.title);if(items.length)await sync('POST','/capture',{items});UI.modal=null;UI.capture=null;toast(items.length+' item'+(items.length!==1?'s':'')+' saved')},

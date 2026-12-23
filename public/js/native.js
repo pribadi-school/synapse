@@ -41,3 +41,53 @@ function backLayer(){
  document.addEventListener('focusout',()=>setTimeout(fit,100));
  document.addEventListener('focusin',()=>setTimeout(()=>{fit();if(root.hasAttribute('data-kb'))show()},300));
 })();
+
+/* ---------- new versions ---------- */
+/* The page knows which version it was loaded with. When the server has a newer one, a notice stays
+   until the person taps Refresh. */
+const VERSION=new URL(document.currentScript.src).searchParams.get('v');
+let checked=0;
+async function newVersion(){
+ checked=Date.now();
+ const v=await fetch('/healthz',{cache:'no-store'}).then(r=>r.json()).then(j=>j.version,()=>null);
+ if(!v||v===VERSION)return false;
+ if(!document.getElementById('update')){
+  const d=document.createElement('div');d.id='update';d.setAttribute('role','alert');
+  d.innerHTML='<span><b>Update available</b><br>Tap Refresh to get the new version.</span><button>Refresh</button>';
+  d.querySelector('button').onclick=()=>location.reload();document.body.append(d);
+ }
+ return true;
+}
+setInterval(()=>{if(!document.hidden)newVersion()},6e4);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-checked>15e3)newVersion()});
+addEventListener('load',()=>setTimeout(newVersion,5e3));
+
+/* ---------- pull down to refresh ---------- */
+(()=>{
+ const spot=document.createElement('div');spot.id='pull';spot.innerHTML='<i class="ph ph-arrow-clockwise" aria-hidden="true"></i>';document.body.append(spot);
+ let from=null,pulled=0,busy=false;
+ const put=y=>{spot.style.transform=`translateY(${y}px) rotate(${y*3}deg)`;spot.style.opacity=Math.min(1,y/50)};
+ const rest=()=>{spot.classList.add('settle');spot.classList.remove('ready','busy');spot.style.transform='';spot.style.opacity=0};
+ /* only from the very top of the page, and never from something that scrolls or drags by itself */
+ const free=t=>{const sc=document.getElementById('scroll');if(!sc||!sc.contains(t)||sc.scrollTop>0||layered()&&!UI.room||DRAG.on||t.closest('[data-drag],input[type=range]'))return false;
+  for(let n=t;n&&n!==sc;n=n.parentElement)if(n.scrollTop>0)return false;return true};
+ document.addEventListener('touchstart',e=>{from=!busy&&e.touches.length===1&&free(e.target)?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;pulled=0},{passive:true});
+ document.addEventListener('touchmove',e=>{
+  if(!from)return;const dx=e.touches[0].clientX-from.x,dy=e.touches[0].clientY-from.y;
+  if(!pulled&&(dy<0||Math.abs(dx)>Math.abs(dy))){from=null;return}
+  if(dy<8)return;
+  if(e.cancelable)e.preventDefault();
+  pulled=Math.min(130,dy*.5);spot.classList.remove('settle');spot.classList.toggle('ready',pulled>70);put(pulled);
+ },{passive:false});
+ const done=async()=>{
+  if(!from)return;from=null;
+  if(pulled<=70)return rest();
+  busy=true;spot.classList.add('settle','busy');spot.classList.remove('ready');spot.style.transform='translateY(76px)';
+  try{
+   if(await newVersion())location.reload();
+   else{S.failed={};await Promise.all([refresh(),loadWeather(),...Object.keys(LOAD).filter(k=>S[k]).map(fetchPart)]);await roomRefresh();toast('Up to date')}
+  }finally{busy=false;rest()}
+ };
+ document.addEventListener('touchend',done);
+ document.addEventListener('touchcancel',()=>{from=null;rest()});
+})();

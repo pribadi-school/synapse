@@ -20,6 +20,7 @@ const UI={view:'overview',ws:'personal',drawer:null,modal:null,filter:'open',boo
 async function api(method,path,body,opt={}){
  let r;try{r=await fetch('/api'+path,{method,headers:{'X-Synapse':'1',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,...opt})}catch(e){throw new Error('No connection. Check your internet and try again.')}
  if(r.status===401){location.href='/login?next='+encodeURIComponent('/'+location.hash);throw new Error('Please sign in again')}
+ const note=r.headers.get('X-Synapse-Notice');if(note)setTimeout(()=>toast(decodeURIComponent(note)),300);
  const j=await r.json().catch(()=>({}));
  if(!r.ok)throw Object.assign(new Error(j.error||'Something went wrong. Try again.'),{status:r.status});
  return j;
@@ -56,7 +57,9 @@ const canManage=()=>S.perms.manage;
 const scopeUnits=()=>S.perms.configure&&UI.view==='m_config'?S.units:S.units.filter(u=>S.perms.scope.includes(u.id));
 const team=()=>S.users.filter(u=>S.perms.team.includes(u.id));
 const mgmtTasks=()=>S.tasks.filter(t=>t.shared&&(S.perms.team.includes(t.assignee)||t.creator===S.me.id));
-const myTasks=()=>S.tasks.filter(t=>t.assignee===S.me.id);
+// Tasks that are mine to work on: assigned to me, or shared with me as a collaborator.
+const mineT=t=>t.assignee===S.me.id||!!t.collab?.includes(S.me.id);
+const myTasks=()=>S.tasks.filter(mineT);
 const overdue=t=>t.status!=='completed'&&t.due<today();
 const unitsOf=id=>S.units.filter(u=>u.members.includes(id)||u.heads.includes(id));
 /* Synapse events plus Google Calendar, without counting an event that exists in both twice. */

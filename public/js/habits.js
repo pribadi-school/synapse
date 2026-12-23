@@ -17,16 +17,19 @@ function waterArt(v,size=130){
 }
 const cups=h=>`<div class="cups" aria-hidden="true">${Array.from({length:Math.min(12,h.target)},(_,i)=>`<i class="${i<h.value?'full':''}"></i>`).join('')}</div>`;
 
+/* the card fills with liquid as today's amount is logged */
+const liquid=(v,color='')=>`<span class="liq${v>0?'':' dry'}" style="--v:${Math.max(0,Math.min(100,v))}%${color?';--liq:'+color:''}" aria-hidden="true"><i></i><i></i></span>`;
 const capsule=(cls='')=>`<svg class="capsule ${cls}" width="22" height="44" viewBox="0 0 24 48" aria-hidden="true"><path d="M2 24V12a10 10 0 0 1 20 0v12z" fill="#ff8f8a"/><path d="M2 24h20v12a10 10 0 0 1-20 0z" fill="#fff7e8"/><rect x="2" y="2" width="20" height="44" rx="10" fill="none" stroke="#b4576b" stroke-width="2"/><path d="M7 11v9" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/></svg>`;
-function medArt(h){
+function medArt(h,from,to){
  const n=nowParts(),now=two(n.h)+':'+two(n.m);
- return`<div class="blister">${h.doses.map((t,i)=>{const done=h.taken[i],due=!done&&t<=now;return`<button class="pocket ${done?'done':''} ${due?'due':''}" data-act="dose" data-id="${i}" data-key="d${i}" aria-pressed="${!!done}" aria-label="${t} dose ${done?'taken':'not taken'}"><span class="well">${done?'<svg class="tick" viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7"/></svg>':capsule()}</span><b>${t}</b><span class="small">${done?'Taken':due?'Due':'Later'}</span></button>`}).join('')}</div>`;
+ return`<div class="blister">${h.doses.slice(from,to).map((t,j)=>{const i=from+j,done=h.taken[i],due=!done&&t<=now;return`<button class="pocket ${done?'done':''} ${due?'due':''}" data-act="dose" data-id="${i}" data-key="d${i}" aria-pressed="${!!done}" aria-label="${t} dose ${done?'taken':'not taken'}"><span class="well">${done?'<svg class="tick" viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7"/></svg>':capsule()}</span><b>${t}</b><span class="small">${done?'Taken':due?'Due':'Later'}</span></button>`}).join('')}</div>`;
 }
 function medCard(h,right=''){
  const left=h.doses.length-h.value;
- if(!h.doses.length)return`<div class="row between"><h2>${ic('pill',true)} Medication</h2>${right}</div><p class="muted">Track daily medicine or vitamins, with a reminder for each dose.</p><div><button class="btn" data-act="editmed">${ic('plus')} Set up</button></div><p class="small muted">${ic('lock-simple')} Only you can see this.</p>`;
- return`<div class="row between"><h2>${ic('pill',true)} Medication</h2><div class="row">${right}<button class="ib" data-act="editmed" aria-label="Edit medication">${ic('pencil-simple')}</button></div></div>
- <p><b>${esc(h.medName)}</b> <span class="muted small">${left?left+' dose'+(left>1?'s':'')+' left today':'All taken today'}</span></p>${medArt(h)}<p class="small muted">${ic('lock-simple')} Only you can see this.</p>`;
+ if(!h.doses.length)return`${liquid(0)}<div class="row between"><h2>${ic('pill',true)} Medication</h2>${right}</div><p class="muted">Track daily medicine or vitamins, with a reminder for each dose.</p><div><button class="btn" data-act="editmed">${ic('plus')} Set up</button></div><p class="small muted">${ic('lock-simple')} Only you can see this.</p>`;
+ let at=0;
+ return`${liquid(pct(h.value,h.doses.length),'#e2708a')}<div class="row between"><h2>${ic('pill',true)} Medication</h2><div class="row">${right}<button class="ib" data-act="editmed" aria-label="Edit medication">${ic('pencil-simple')}</button></div></div>
+ <p class="small muted">${left?left+' dose'+(left>1?'s':'')+' left today':'All taken today'}</p>${h.meds.map(m=>{const from=at;at+=m.times.length;return`<div class="med-one"><p><b>${esc(m.name)}</b>${m.dose?` <span class="tag">${esc(m.dose)}</span>`:''}</p>${medArt(h,from,at)}</div>`}).join('')}<p class="small muted">${ic('lock-simple')} Only you can see this.</p>`;
 }
 
 /* a progress ring with a small moving scene inside */

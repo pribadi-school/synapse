@@ -50,3 +50,12 @@ button:not(:disabled):active,a.btn:active,.gbtn:active,label:active,[role=button
 
 /* Dark look: the accent colours are pale, so a cover's white title needs a deeper background. */
 [data-look=dark] .ebook .cover{background:linear-gradient(135deg,color-mix(in srgb,var(--primary) 45%,#14183a),color-mix(in srgb,var(--accent) 45%,#14183a))}
+
+/* pull down to refresh, and the notice that a new version is ready */
+#pull{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top) - 48px);width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--surface);color:var(--strong);display:grid;place-items:center;font-size:20px;box-shadow:0 8px 20px -6px rgb(10 12 45/.4);opacity:0;pointer-events:none}
+#pull.settle{transition:transform .35s var(--ease),opacity .35s}
+#pull.ready{background:var(--primary);color:var(--on-primary)}
+#pull.busy i{animation:pullspin .8s linear infinite}
+@keyframes pullspin{to{rotate:1turn}}
+#update{position:fixed;z-index:200;left:12px;right:12px;bottom:calc(100px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;background:#1d2250;color:#fff;box-shadow:0 18px 44px -10px rgb(0 0 0/.55);animation:pop .4s var(--ease) both}
+#update span{flex:1}#update button{background:#fff;color:#1d2250;font-weight:800;border-radius:12px;padding:10px 18px}

@@ -12,7 +12,7 @@ const placeholders = a => a.map(() => '?').join(',');
 
 async function visibleTasks(ctx) {
   const org = await ctx.org(), team = [...org.team];
-  return rows(ctx.db, `SELECT * FROM tasks WHERE assignee_id = ? OR creator_id = ?${team.length ? ` OR (shared = 1 AND assignee_id IN (${placeholders(team)}))` : ''} ORDER BY created_at DESC, id`, [ctx.user.id, ctx.user.id, ...team]);
+  return rows(ctx.db, `SELECT * FROM tasks WHERE assignee_id = ? OR creator_id = ? OR id IN (SELECT task_id FROM task_people WHERE user_id = ?)${team.length ? ` OR (shared = 1 AND assignee_id IN (${placeholders(team)}))` : ''} ORDER BY created_at DESC, id`, [ctx.user.id, ctx.user.id, ctx.user.id, ...team]);
 }
 
 const SLICES = {
@@ -25,6 +25,8 @@ const SLICES = {
     if (o.canConfigure) o.users.forEach(u => ids.add(u.id));
     for (const t of await ctx.tasks()) { ids.add(t.assignee_id); ids.add(t.creator_id); }
     for (const c of await ctx.items()) if (c.user_id) ids.add(c.user_id);
+    for (const c of await ctx.people()) ids.add(c.user_id);
+    for (const p of await SLICES.projects(ctx)) p.members.forEach(m => ids.add(m));
     const photos = new Map((await rows(ctx.db, 'SELECT user_id, version FROM user_photos')).map(p => [p.user_id, p.version]));
     return o.users.filter(u => ids.has(u.id)).map(({ status, ...u }) => ({ ...u, off: status !== 'active', photo: photos.get(u.id) || 0 }));
   },
@@ -36,19 +38,24 @@ const SLICES = {
   async tasks(ctx) {
     const list = await ctx.tasks(), items = await ctx.items(), by = new Map(list.map(t => [t.id, []]));
     for (const i of items) by.get(i.task_id).push(i);
+    const people = await ctx.people();
     return list.map(t => {
       const own = by.get(t.id), of = k => own.filter(i => i.kind === k);
       return {
+        collab: people.filter(x => x.task_id === t.id).map(x => x.user_id),
         id: t.id, title: t.title, desc: t.descr, creator: t.creator_id, assignee: t.assignee_id, unit: t.unit_id || '', project: t.project_id || '', priority: t.priority, due: t.due, hours: t.hours,
         schedule: t.schedule, reminder: t.reminder, status: t.status, progress: t.progress, review: !!t.review, shared: !!t.shared, completed: t.completed || '',
         subtasks: of('step').map(i => [i.body, !!i.done, i.id]), links: of('link').map(i => i.body), comments: of('comment').map(i => [i.user_id, i.body]), history: of('history').map(i => [i.body, i.user_id, i.day]),
       };
     });
   },
-  // Managers see every project; everyone else sees projects that contain a task they can see.
+  // Managers see every project; everyone else sees projects they belong to or that contain a task they can see.
   async projects(ctx) {
     const o = await ctx.org(), ids = new Set((await ctx.tasks()).map(t => t.project_id).filter(Boolean));
-    return (await rows(ctx.db, 'SELECT id, name, creator_id AS creator FROM projects ORDER BY created_at DESC')).filter(p => o.canManage || ids.has(p.id));
+    const members = await rows(ctx.db, 'SELECT project_id, user_id FROM project_members');
+    return (await rows(ctx.db, 'SELECT id, name, creator_id AS creator FROM projects ORDER BY created_at DESC'))
+      .map(p => ({ ...p, members: members.filter(m => m.project_id === p.id).map(m => m.user_id) }))
+      .filter(p => o.canManage || ids.has(p.id) || p.members.includes(ctx.user.id));
   },
   async notifs(ctx) { return (await rows(ctx.db, 'SELECT id, body AS text, task_id AS task, is_read, created_at AS at FROM notifs WHERE user_id = ? ORDER BY created_at DESC LIMIT 60', [ctx.user.id])).map(n => ({ ...n, read: !!n.is_read })); },
   async events(ctx) { return rows(ctx.db, 'SELECT id, title, day AS date, start_at AS start, end_at AS end, kind, google_id AS google, meet_url AS meet FROM events WHERE user_id = ? AND day >= ? ORDER BY day, start_at', [ctx.user.id, addDays(today(), -62)]); },
@@ -65,7 +72,11 @@ const SLICES = {
       const mine = new Map(logs.filter(l => l.habit_id === h.id).map(l => [l.day, l])), cur = mine.get(now), met = d => mine.get(d)?.met ? 1 : 0;
       let streak = 0; for (let d = addDays(now, -stepDays); met(d); d = addDays(d, -stepDays)) streak++;
       const out = { id: h.id, key: h.slug || h.id, name: h.name, icon: h.icon, target: h.target, unit: h.unit, step: h.step, freq: h.freq, reminder: h.reminder, value: cur?.value || 0, streak, hist: Array.from({ length: weekly ? 14 : 28 }, (_, i, n = weekly ? 14 : 28) => met(addDays(now, -(n - i) * stepDays))) };
-      if (h.slug === 'med') { const d = open(ctx.config.key, 'med', h.detail) || { name: '', doses: [] }; Object.assign(out, { type: 'med', medName: d.name, doses: d.doses, taken: d.doses.map((_, i) => cur?.taken[i] === '1'), target: d.doses.length || 1 }); }
+      if (h.slug === 'med') {
+        // one slot per medicine and time, in the order the ticks are stored
+        const meds = medList(open(ctx.config.key, 'med', h.detail)), doses = meds.flatMap(m => m.times);
+        Object.assign(out, { type: 'med', meds, medName: meds.map(m => m.name).join(', '), doses, taken: doses.map((_, i) => cur?.taken[i] === '1'), target: doses.length || 1 });
+      }
       return out;
     });
   },
@@ -104,6 +115,8 @@ const SLICES = {
   },
   async google(ctx) { const g = await one(ctx.db, 'SELECT scopes FROM google_links WHERE user_id = ?', [ctx.user.id]); return { ready: !!ctx.config.google.clientId, services: g ? g.scopes.split(' ') : [] }; },
 };
+// Medication was first stored as one name with its dose times.
+const medList = d => d?.meds || (d?.doses?.length ? [{ name: d.name, dose: '', times: d.doses }] : []);
 const allowed = (app, user) => !app.roles || app.roles.split(',').includes(user.role);
 
 function context(config, db, user) {
@@ -111,6 +124,7 @@ function context(config, db, user) {
   const ctx = { config, db, user };
   ctx.org = once('org', () => loadOrg(db, user));
   ctx.tasks = once('tasks', () => visibleTasks(ctx));
+  ctx.people = once('people', async () => { const ids = (await ctx.tasks()).map(t => t.id); return ids.length ? rows(db, `SELECT * FROM task_people WHERE task_id IN (${placeholders(ids)})`, ids) : []; });
   ctx.items = once('items', async () => { const ids = (await ctx.tasks()).map(t => t.id); return ids.length ? rows(db, `SELECT * FROM task_items WHERE task_id IN (${placeholders(ids)}) ORDER BY id`, ids) : []; });
   return ctx;
 }
@@ -119,4 +133,4 @@ async function slices(config, db, user, names = Object.keys(SLICES)) {
   for (const n of names) out[n] = await SLICES[n](ctx);
   return out;
 }
-module.exports = { slices, context, allowed };
+module.exports = { slices, context, allowed, medList };

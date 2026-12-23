@@ -166,3 +166,32 @@ mark.yellow,.dot-c.yellow{background:rgb(255 205 40/.45)}mark.green,.dot-c.green
 .cover.mini{background:linear-gradient(160deg,#2f5da8,#4f8a5b);color:#fff;text-align:center;padding:0;width:54px;height:80px;flex:none;overflow:hidden;border-radius:6px;font-size:9px}.cover.mini img{width:100%;height:100%;object-fit:cover}
 mark.shared{background:rgb(255 150 30/.5);outline:2px solid rgb(255 150 30/.7)}
 .week .ev[data-act]{cursor:pointer}
+
+/* reader controls: finger-sized, and always above the turning page */
+.r-stage{z-index:0;inset:calc(max(8px,env(safe-area-inset-top)) + 54px) 0 62px}
+.reader header,.reader footer{transform:translateZ(0)}
+.reader header .ib{min-width:44px;min-height:44px;flex:none}
+.reader .r-panel button{min-height:44px;min-width:44px}
+.r-toc,.r-panel{top:calc(max(8px,env(safe-area-inset-top)) + 58px);max-height:calc(100% - 84px - env(safe-area-inset-top))}
+@media(max-width:600px){.r-panel{top:auto}}
+
+/* Quick Capture sits above the school apps */
+.capture-top .card{border:2px solid color-mix(in srgb,var(--primary) 55%,transparent);box-shadow:0 14px 34px -18px var(--primary)}
+/* choosing people */
+.picker{display:flex;flex-direction:column;gap:6px;font-weight:400}
+.picker .group-chips{gap:5px}.picker .group-chips .chip{font-size:12px;padding:5px 11px;border-radius:999px;background:var(--soft);color:var(--strong);font-weight:600}
+.picker .people-pick label{font-weight:400}
+details.more>summary{cursor:pointer;font-weight:600;padding:6px 0}
+.medbox{border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.medbox legend{font-weight:700;padding:0 6px}
+.med-one{display:flex;flex-direction:column;gap:6px}
+/* habit cards fill with liquid */
+.card:has(>.liq){position:relative;overflow:hidden;isolation:isolate}
+.liq{--liq:var(--primary);position:absolute;left:0;right:0;bottom:0;height:var(--v);z-index:-1;pointer-events:none;background:color-mix(in srgb,var(--liq) 30%,transparent);transition:height 1.5s cubic-bezier(.3,1.25,.5,1),opacity .6s;animation:liq-rise 1.8s cubic-bezier(.3,1.1,.5,1) both}
+.liq.dry{opacity:0}
+.liq i{position:absolute;left:0;bottom:100%;width:calc(100% + 240px);height:11px;background:color-mix(in srgb,var(--liq) 30%,transparent);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 11' preserveAspectRatio='none'%3E%3Cpath d='M0 6C20 0 40 0 60 6s40 6 60 0v5H0z'/%3E%3C/svg%3E") 0 0/120px 11px repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 11' preserveAspectRatio='none'%3E%3Cpath d='M0 6C20 0 40 0 60 6s40 6 60 0v5H0z'/%3E%3C/svg%3E") 0 0/120px 11px repeat-x;animation:slosh 3.4s linear infinite}
+.liq i+i{left:-60px;opacity:.6;animation-duration:5.6s;animation-direction:reverse}
+@keyframes slosh{to{transform:translateX(-120px)}}
+@keyframes liq-rise{from{height:0}}
+[data-motion="off"] .liq,[data-motion="off"] .liq i{animation:none}
+@media(prefers-reduced-motion:reduce){.liq,.liq i{animation:none}}
+div.f>.small{display:block;font-weight:400}

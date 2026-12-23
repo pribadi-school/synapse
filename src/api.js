@@ -2,7 +2,7 @@
 const express = require('express');
 const { rows, one, tx, newId } = require('./db');
 const { ApiError, str, num, int, pick, date, time, url } = require('./check');
-const { slices, context } = require('./state');
+const { slices, context, medList } = require('./state');
 const { wouldCycle } = require('./org');
 const { today, addDays, weekStart } = require('./dates');
 const { seal, open } = require('./crypto');
@@ -31,16 +31,29 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
 
   /* ---------- tasks ---------- */
   const TASK = ['tasks', 'notifs', 'projects', 'users'];
+  const idList = v => [...new Set(Array.isArray(v) ? v.filter(x => typeof x === 'string') : [])].slice(0, 300);
+  const activeIds = async (c, list) => list.length ? (await rows(c, "SELECT id FROM users WHERE status = 'active' AND id IN (?)", [list])).map(u => u.id) : [];
+  const onTask = async (c, id) => (await rows(c, 'SELECT user_id FROM task_people WHERE task_id = ?', [id])).map(x => x.user_id);
+  // Everyone involved in a task, except the person who just acted.
+  const tell = async (c, t, req, text) => { for (const to of new Set([t.creator_id, t.assignee_id, ...await onTask(c, t.id)])) await notify(c, to, req, text, t.id); };
+  async function setCollaborators(c, req, t, list) {
+    const keep = (await activeIds(c, list)).filter(id => id !== t.assignee_id), had = await onTask(c, t.id);
+    await rows(c, 'DELETE FROM task_people WHERE task_id = ?', [t.id]);
+    for (const id of keep) {
+      await rows(c, 'INSERT INTO task_people (task_id, user_id) VALUES (?,?)', [t.id, id]);
+      if (!had.includes(id)) await notify(c, id, req, `${req.user.name} added you to work on “${t.title}”.`, t.id);
+    }
+  }
   const log = (c, t, req, what) => rows(c, "INSERT INTO task_items (task_id, kind, user_id, body, day) VALUES (?, 'history', ?, ?, ?)", [t.id, req.user.id, what, today()]);
   const notify = (c, to, req, text, taskId) => to === req.user.id ? null : rows(c, 'INSERT INTO notifs (id, user_id, body, task_id) VALUES (?,?,?,?)', [newId(), to, text.slice(0, 400), taskId]);
-  const other = (t, req) => t.assignee_id === req.user.id ? t.creator_id : t.assignee_id;
   async function findTask(req, can, c = pool) {
     const t = await one(c, `SELECT * FROM tasks WHERE id = ?${c === pool ? '' : ' FOR UPDATE'}`, [req.params.id]);
     if (!t) no();
-    const mine = t.assignee_id === req.user.id, owner = t.creator_id === req.user.id;
+    // `main` is the assignee; collaborators work on the task as well, so they count as `mine` too.
+    const main = t.assignee_id === req.user.id, mine = main || (await onTask(c, t.id)).includes(req.user.id), owner = t.creator_id === req.user.id;
     const seen = mine || owner || (t.shared && (await org(req)).team.has(t.assignee_id));
-    if (!seen || !can({ mine, owner, t })) no();
-    return Object.assign(t, { mine, owner });
+    if (!seen || !can({ mine, owner, main, t })) no();
+    return Object.assign(t, { mine, owner, main });
   }
   const taskFields = b => ({ title: str(b.title, 'Title'), descr: str(b.desc, 'Description', 5000, false), due: date(b.due, 'Due date'), hours: num(b.hours, 'Estimated hours', 0.5, 200), priority: pick(b.priority || 'Medium', 'Priority', ['Low', 'Medium', 'High']), reminder: b.reminder ? date(String(b.reminder).slice(0, 10), 'Reminder') + ' ' + time(String(b.reminder).slice(11, 16), 'Reminder') : '' });
   async function projectId(req, v) {
@@ -49,13 +62,31 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
     return v;
   }
   r.post('/tasks', async (req, res) => {
-    const b = req.body, f = taskFields(b), o = await org(req), to = b.assignee || req.user.id, delegated = to !== req.user.id;
-    if (delegated && !o.team.has(to)) throw new ApiError(403, 'You can only delegate to people in your team');
-    const unit = delegated && b.unit ? (o.scope.find(u => u.id === b.unit) || no()).id : null, project = await projectId(req, b.project), id = newId();
+    const b = req.body, f = taskFields(b), o = await org(req);
+    let to = idList(b.assignees);
+    if (!to.length) to = [typeof b.assignee === 'string' && b.assignee ? b.assignee : req.user.id];
+    if (to.some(id => id !== req.user.id && !o.team.has(id))) throw new ApiError(403, 'You can only delegate to people in your team');
+    const unit = b.unit && to.some(id => id !== req.user.id) ? (o.scope.find(u => u.id === b.unit) || no()).id : null, project = await projectId(req, b.project);
+    let extra = idList(b.collaborators);
+    // "One task together": the first person carries it, the others collaborate on the same one.
+    if (to.length > 1 && b.together) { extra = [...to.slice(1), ...extra]; to = to.slice(0, 1); }
     await tx(pool, async c => {
-      await rows(c, 'INSERT INTO tasks SET ?', [{ id, ...f, creator_id: req.user.id, assignee_id: to, unit_id: unit, project_id: project, status: delegated ? 'assigned' : 'acknowledged', review: delegated && b.review ? 1 : 0, shared: delegated || b.schoolwork === true ? 1 : 0 }]);
-      await log(c, { id }, req, 'Created');
-      await notify(c, to, req, `${req.user.name} delegated “${f.title}” to you.`, id);
+      for (const who of to) {
+        const id = newId(), delegated = who !== req.user.id;
+        await rows(c, 'INSERT INTO tasks SET ?', [{ id, ...f, creator_id: req.user.id, assignee_id: who, unit_id: delegated ? unit : null, project_id: project, status: delegated ? 'assigned' : 'acknowledged', review: delegated && b.review ? 1 : 0, shared: delegated || b.schoolwork ? 1 : 0 }]);
+        await log(c, { id }, req, 'Created');
+        await notify(c, who, req, `${req.user.name} delegated “${f.title}” to you.`, id);
+        if (to.length === 1 && extra.length) await setCollaborators(c, req, { id, title: f.title, assignee_id: who }, extra);
+      }
+    });
+    send(req, res, ...TASK);
+  });
+  // The assignee or the person who created it chooses who else works on a task.
+  r.put('/tasks/:id/collaborators', async (req, res) => {
+    await tx(pool, async c => {
+      const t = await findTask(req, x => x.owner || x.main, c);
+      await setCollaborators(c, req, t, idList(req.body.users));
+      await log(c, t, req, 'Changed who is working on it');
     });
     send(req, res, ...TASK);
   });
@@ -67,7 +98,8 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
       const own = t.creator_id === t.assignee_id, share = own && typeof req.body.schoolwork === 'boolean';
       await rows(c, 'UPDATE tasks SET ? WHERE id = ?', [{ ...f, project_id: project, ...(share ? { shared: req.body.schoolwork ? 1 : 0 } : {}), ...(!own && t.shared ? { review: req.body.review ? 1 : 0 } : {}) }, t.id]);
       await log(c, t, req, 'Edited');
-      await notify(c, t.assignee_id, req, `${req.user.name} updated “${f.title}”.`, t.id);
+      if (Array.isArray(req.body.collaborators)) await setCollaborators(c, req, { ...t, title: f.title }, idList(req.body.collaborators));
+      await tell(c, t, req, `${req.user.name} updated “${f.title}”.`);
     });
     send(req, res, ...TASK);
   });
@@ -76,7 +108,7 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   // Each step: who may take it, from which status, and what it changes.
   const active = ['acknowledged', 'in_progress'];
   const STEPS = {
-    ack: { can: t => t.mine && t.status === 'assigned', to: () => ({ status: 'acknowledged' }), log: 'Acknowledged' },
+    ack: { can: t => t.main && t.status === 'assigned', to: () => ({ status: 'acknowledged' }), log: 'Acknowledged' },
     finish: { can: t => t.mine && active.includes(t.status), to: t => t.review && !t.owner ? { status: 'in_review', progress: 100 } : { status: 'completed', progress: 100, completed: today() }, log: t => t.review && !t.owner ? 'Submitted for review' : 'Completed' },
     block: { can: t => t.mine && active.includes(t.status), to: () => ({ status: 'blocked' }), log: 'Blocked' },
     unblock: { can: t => t.mine && t.status === 'blocked', to: () => ({ status: 'in_progress' }), log: 'In progress' },
@@ -92,7 +124,7 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
       const set = s.to(t);
       await rows(c, 'UPDATE tasks SET ? WHERE id = ?', [set, t.id]);
       await log(c, t, req, typeof s.log === 'function' ? s.log(t) : s.log);
-      await notify(c, other(t, req), req, `${req.user.name}: “${t.title}” is now ${LABEL[set.status]}.`, t.id);
+      await tell(c, t, req, `${req.user.name}: “${t.title}” is now ${LABEL[set.status]}.`);
     });
     send(req, res, ...TASK);
   });
@@ -102,7 +134,7 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
       const t = await findTask(req, x => x.mine && active.includes(x.t.status), c), start = t.status === 'acknowledged' && v > 0;
       await rows(c, 'UPDATE tasks SET progress = ?, status = ? WHERE id = ?', [v, start ? 'in_progress' : t.status, t.id]);
       await log(c, t, req, `Progress ${v}%`);
-      if (start) await notify(c, other(t, req), req, `${req.user.name}: “${t.title}” is now in progress.`, t.id);
+      if (start) await tell(c, t, req, `${req.user.name}: “${t.title}” is now in progress.`);
     });
     send(req, res, 'tasks', 'notifs');
   });
@@ -110,25 +142,60 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
     const kind = pick(req.body.kind, 'Kind', ['step', 'link', 'comment']), body = kind === 'link' ? url(req.body.value) : str(req.body.value, kind === 'step' ? 'Step' : 'Comment', 1000);
     const t = await findTask(req, x => kind === 'comment' || x.mine || x.owner);
     await db('INSERT INTO task_items (task_id, kind, user_id, body, day) VALUES (?,?,?,?,?)', [t.id, kind, req.user.id, body, today()]);
-    if (kind === 'comment') for (const to of new Set([t.creator_id, t.assignee_id])) await notify(pool, to, req, `${req.user.name} commented on “${t.title}”.`, t.id);
+    if (kind === 'comment') await tell(pool, t, req, `${req.user.name} commented on “${t.title}”.`);
     send(req, res, ...TASK);
   });
   r.post('/tasks/:id/items/:item/toggle', async (req, res) => { const t = await findTask(req, x => x.mine || x.owner); await db("UPDATE task_items SET done = 1 - done WHERE id = ? AND task_id = ? AND kind = 'step'", [req.params.item, t.id]); send(req, res, 'tasks'); });
+  // Managers put a project together from their own team. Members they cannot see are left as they are.
+  async function setMembers(c, req, id, name, list, o) {
+    const scope = [...o.team, req.user.id], want = (await activeIds(c, list)).filter(x => scope.includes(x));
+    const had = (await rows(c, 'SELECT user_id FROM project_members WHERE project_id = ?', [id])).map(x => x.user_id);
+    await rows(c, 'DELETE FROM project_members WHERE project_id = ? AND user_id IN (?)', [id, scope]);
+    for (const who of want) {
+      await rows(c, 'INSERT INTO project_members (project_id, user_id) VALUES (?,?)', [id, who]);
+      if (!had.includes(who)) await notify(c, who, req, `${req.user.name} added you to the project “${name}”.`, null);
+    }
+  }
+  const PROJECT = ['projects', 'users', 'notifs'];
   r.post('/projects', async (req, res) => {
-    if (!(await org(req)).canManage) throw new ApiError(403, 'Only managers can create projects');
-    await db('INSERT INTO projects (id, name, creator_id) VALUES (?,?,?)', [newId(), str(req.body.name, 'Project name', 150), req.user.id]); send(req, res, 'projects');
+    const o = await org(req);
+    if (!o.canManage) throw new ApiError(403, 'Only managers can create projects');
+    const id = newId(), name = str(req.body.name, 'Project name', 150);
+    await tx(pool, async c => {
+      await rows(c, 'INSERT INTO projects (id, name, creator_id) VALUES (?,?,?)', [id, name, req.user.id]);
+      await setMembers(c, req, id, name, idList(req.body.members), o);
+    });
+    send(req, res, ...PROJECT);
+  });
+  r.patch('/projects/:id', async (req, res) => {
+    const o = await org(req), p = await one(pool, 'SELECT * FROM projects WHERE id = ?', [req.params.id]) || no();
+    if (!o.canManage || !(o.leader || p.creator_id === req.user.id)) throw new ApiError(403, 'Only the person who made the project, or leadership, can change it');
+    const name = str(req.body.name, 'Project name', 150);
+    await tx(pool, async c => {
+      await rows(c, 'UPDATE projects SET name = ? WHERE id = ?', [name, p.id]);
+      await setMembers(c, req, p.id, name, idList(req.body.members), o);
+    });
+    send(req, res, ...PROJECT);
+  });
+  // Colleagues to pick from when sharing work: names and groups, no addresses.
+  r.get('/people', async (req, res) => {
+    const o = await org(req), levels = new Map((await db('SELECT id, level FROM users')).map(u => [u.id, u.level]));
+    res.json({ people: o.users.filter(u => u.status === 'active').map(u => ({ id: u.id, name: u.name, title: u.title, role: u.role, level: levels.get(u.id) || '',
+      units: o.canManage ? o.units.filter(x => x.members.includes(u.id) || x.heads.includes(u.id)).map(x => x.id) : [] })) });
   });
   r.post('/notifs/read', async (req, res) => { await db(`UPDATE notifs SET is_read = 1 WHERE user_id = ?${req.body.id ? ' AND id = ?' : ''}`, [req.user.id, ...(req.body.id ? [String(req.body.id)] : [])]); send(req, res, 'notifs'); });
 
   /* ---------- calendar ---------- */
+  // If Google refuses, the change is still kept here and the person is told.
+  const toGoogle = (res, work) => work.catch(e => { res.set('X-Synapse-Notice', encodeURIComponent(`Saved in Synapse, but Google Calendar was not updated. ${e instanceof ApiError ? e.message : ''}`.trim())); return null; });
   r.post('/events', async (req, res) => {
     const b = req.body, e = { title: str(b.title, 'Title'), date: date(b.date), start: time(b.start, 'Start'), end: time(b.end, 'End'), kind: pick(b.kind || 'meeting', 'Kind', ['meeting', 'class', 'focus']) };
     if (e.end <= e.start) throw new ApiError(400, 'End time must be after start time');
     if (b.task) await findTask({ ...req, user: req.user, params: { id: String(b.task) } }, x => x.mine);
     const { google: link } = await slices(config, pool, req.user, ['google']);
-    const g = link.services.includes('calendar') ? await google.addEvent(req.user.id, e, !!b.meet) : null;
+    const g = link.services.includes('calendar') ? await toGoogle(res, google.addEvent(req.user.id, e, !!b.meet)) : null;
     await db('INSERT INTO events (id, user_id, title, day, start_at, end_at, kind, google_id, meet_url) VALUES (?,?,?,?,?,?,?,?,?)', [newId(), req.user.id, e.title, e.date, e.start, e.end, e.kind, g?.id || null, g?.hangoutLink || '']);
-    if (b.task) { await db('UPDATE tasks SET schedule = ? WHERE id = ?', [e.date + ' ' + e.start, b.task]); await log(pool, { id: b.task }, req, 'Work time scheduled'); }
+    if (b.task) { await db('UPDATE tasks SET schedule = ? WHERE id = ? AND assignee_id = ?', [e.date + ' ' + e.start, b.task, req.user.id]); await log(pool, { id: b.task }, req, 'Work time scheduled'); }
     send(req, res, 'events', 'tasks');
   });
   r.patch('/events/:id', async (req, res) => {
@@ -136,8 +203,12 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
     const n = { title: req.body.title === undefined ? e.title : str(req.body.title, 'Title'), date: date(req.body.date), start: time(req.body.start, 'Start'), end: time(req.body.end, 'End') };
     if (n.end <= n.start) throw new ApiError(400, 'End time must be after start time');
     const { google: link } = await slices(config, pool, req.user, ['google']);
-    if (e.google_id && link.services.includes('calendar')) await google.moveEvent(req.user.id, e.google_id, n);
-    await db('UPDATE events SET title = ?, day = ?, start_at = ?, end_at = ? WHERE id = ?', [n.title, n.date, n.start, n.end, e.id]);
+    let googleId = e.google_id;
+    if (link.services.includes('calendar')) {
+      if (googleId) await toGoogle(res, google.moveEvent(req.user.id, googleId, n));
+      else googleId = (await toGoogle(res, google.addEvent(req.user.id, n, false)))?.id || null; // made before Calendar was connected
+    }
+    await db('UPDATE events SET title = ?, day = ?, start_at = ?, end_at = ?, google_id = ? WHERE id = ?', [n.title, n.date, n.start, n.end, googleId, e.id]);
     // a task planned at the old time follows the block
     await db('UPDATE tasks SET schedule = ? WHERE assignee_id = ? AND schedule = ? AND ? = CONCAT(\'Focus: \', title)', [n.date + ' ' + n.start, req.user.id, e.day + ' ' + e.start_at.slice(0, 5), e.title]);
     send(req, res, 'events', 'tasks');
@@ -145,7 +216,7 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   r.delete('/events/:id', async (req, res) => {
     const e = await one(pool, 'SELECT * FROM events WHERE id = ? AND user_id = ?', [req.params.id, req.user.id]) || no();
     const { google: link } = await slices(config, pool, req.user, ['google']);
-    if (e.google_id && link.services.includes('calendar')) await google.deleteEvent(req.user.id, e.google_id);
+    if (e.google_id && link.services.includes('calendar')) await toGoogle(res, google.deleteEvent(req.user.id, e.google_id));
     await db('DELETE FROM events WHERE id = ?', [e.id]); send(req, res, 'events');
   });
 
@@ -197,18 +268,22 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   });
   r.put('/habits/:id/med', async (req, res) => {
     const h = await habit(req); if (h.slug !== 'med') no();
-    const old = open(config.key, 'med', h.detail) || { doses: [] }, doses = [...new Set((Array.isArray(req.body.doses) ? req.body.doses : []).slice(0, 4).map(t => time(t, 'Dose time')))].sort();
-    if (!doses.length) throw new ApiError(400, 'Add at least one dose time');
+    const b = req.body, given = Array.isArray(b.meds) ? b.meds : [{ name: b.name, times: b.doses }];
+    const meds = given.slice(0, 8).map(m => ({ name: str(m?.name, 'Medicine name', 100), dose: str(m?.dose, 'Dose', 40, false),
+      times: [...new Set((Array.isArray(m?.times) ? m.times : []).filter(Boolean).map(t => time(t, 'Dose time')))].sort().slice(0, 4) }));
+    if (!meds.length || meds.some(m => !m.times.length)) throw new ApiError(400, 'Each medicine needs at least one time');
+    const slotsOf = list => list.flatMap(m => m.times.map(t => m.name + '|' + t)), before = slotsOf(medList(open(config.key, 'med', h.detail))), after = slotsOf(meds);
     const cur = await one(pool, 'SELECT taken FROM habit_logs WHERE habit_id = ? AND day = ?', [h.id, today()]);
-    const taken = doses.map(t => cur?.taken[old.doses.indexOf(t)] === '1' ? '1' : '0').join('');
-    await db('UPDATE habits SET detail = ?, target = ? WHERE id = ?', [seal(config.key, 'med', { name: str(req.body.name, 'Name', 100), doses }), doses.length, h.id]);
+    const taken = after.map(k => cur?.taken[before.indexOf(k)] === '1' ? '1' : '0').join('');
+    await db('UPDATE habits SET detail = ?, target = ? WHERE id = ?', [seal(config.key, 'med', { meds }), after.length, h.id]);
     await db('UPDATE habit_logs SET taken = ?, value = ?, met = ? WHERE habit_id = ? AND day = ?', [taken, taken.split('1').length - 1, taken.includes('0') ? 0 : 1, h.id, today()]); send(req, res, 'habits');
   });
   r.post('/habits/:id/dose', async (req, res) => {
-    const h = await habit(req), d = open(config.key, 'med', h.detail); if (h.slug !== 'med' || !d) no();
-    const i = int(req.body.dose, 'Dose', 0, d.doses.length - 1), cur = await one(pool, 'SELECT taken FROM habit_logs WHERE habit_id = ? AND day = ?', [h.id, today()]);
-    const taken = d.doses.map((_, n) => n === i ? (cur?.taken[n] === '1' ? '0' : '1') : cur?.taken[n] === '1' ? '1' : '0').join(''), n = taken.split('1').length - 1;
-    await db('REPLACE INTO habit_logs (habit_id, day, value, met, taken) VALUES (?,?,?,?,?)', [h.id, today(), n, n === d.doses.length ? 1 : 0, taken]); send(req, res, 'habits');
+    const h = await habit(req), slots = h.slug === 'med' ? medList(open(config.key, 'med', h.detail)).flatMap(m => m.times) : [];
+    if (!slots.length) no();
+    const i = int(req.body.dose, 'Dose', 0, slots.length - 1), cur = await one(pool, 'SELECT taken FROM habit_logs WHERE habit_id = ? AND day = ?', [h.id, today()]);
+    const taken = slots.map((_, n) => n === i ? (cur?.taken[n] === '1' ? '0' : '1') : cur?.taken[n] === '1' ? '1' : '0').join(''), n = taken.split('1').length - 1;
+    await db('REPLACE INTO habit_logs (habit_id, day, value, met, taken) VALUES (?,?,?,?,?)', [h.id, today(), n, n === slots.length ? 1 : 0, taken]); send(req, res, 'habits');
   });
 
   /* ---------- weekly targets ---------- */

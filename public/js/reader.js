@@ -136,8 +136,7 @@ const Reader=(()=>{
  const leaveFull=()=>{if(fullEl())(document.exitFullscreen||document.webkitExitFullscreen).call(document)};
  /* Some browsers, Chrome on iPad among them, cannot fill the screen. The button then hides the reader's own bars. */
  const installed=()=>navigator.standalone||matchMedia('(display-mode:standalone)').matches;
- const focusPage=()=>{bars(false);if(!installed())toast('Bars hidden; tap the middle to bring them back. For full screen, use Share, then Add to Home Screen.')};
- const toggleFull=()=>{if(!canFull())return focusPage();if(fullEl())return leaveFull();const go=root.requestFullscreen||root.webkitRequestFullscreen;Promise.resolve(go.call(root)).catch(()=>toast('Full screen is not available here'))};
+  const toggleFull=()=>{if(!canFull())return toast('This browser cannot go full screen. Tap Share, then Add to Home Screen, and open Synapse from that icon.');if(fullEl())return leaveFull();const go=root.requestFullscreen||root.webkitRequestFullscreen;Promise.resolve(go.call(root)).catch(()=>toast('Full screen is not available here'))};
  function fullChanged(){const b=root?.querySelector('[data-r=full]');if(!b)return;const on=!!fullEl();b.innerHTML=ic(on?'arrows-in':'arrows-out');b.setAttribute('aria-label',on?'Leave full screen':'Full screen');b.title=b.getAttribute('aria-label')}
  ['fullscreenchange','webkitfullscreenchange'].forEach(e=>document.addEventListener(e,fullChanged));
  const prefsR=()=>{const p=prefs();if(!p.reader?.turn)p.reader={...DEFAULTS,...p.reader};return p.reader};
@@ -276,7 +275,7 @@ const Reader=(()=>{
   root.innerHTML=`<div class="r-running"></div><div class="r-folio"></div>
   <div class="r-stage"><div class="r-sheet"><div class="r-view"><article class="r-page"></article></div></div></div>
   <button class="r-arrow prev" data-r="prev" aria-label="Previous page">${ic('caret-left')}</button><button class="r-arrow next" data-r="next" aria-label="Next page">${ic('caret-right')}</button>
-  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b><button class="ib" data-r="mark" aria-label="Bookmark this page">${ic('bookmark-simple')}</button><button class="ib" data-r="full" aria-label="Full screen" title="Full screen">${ic('arrows-out')}</button><button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
+  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b><button class="ib" data-r="mark" aria-label="Bookmark this page">${ic('bookmark-simple')}</button>${!canFull()&&installed()?'':`<button class="ib" data-r="full" aria-label="Full screen" title="Full screen">${ic('arrows-out')}</button>`}<button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
   <footer><input class="r-scrub" type="range" min="0" max="1000" aria-label="Place in the book"><div><span class="r-where" aria-live="polite"></span><span class="r-pct"></span></div></footer>
   <nav class="r-toc" aria-label="Contents" hidden><h3>Contents</h3>${book.titles.map((t,i)=>`<button data-ch="${i}">${esc(t)}</button>`).join('')}</nav>
   <div class="r-panel" hidden></div>`;
@@ -286,7 +285,12 @@ const Reader=(()=>{
   /* in Slide mode the page follows the finger */
   root.addEventListener('pointermove',e=>{if(!down||busy||down.open||!sliding()||e.pointerType==='mouse'||String(getSelection()))return;const dx=e.clientX-down.x;if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(e.clientY-down.y))pageEl().style.transform=`${shift()} translateX(${dx}px)`});
   root.addEventListener('pointercancel',()=>{down=null;if(!scrolling())place()});
+  /* Some tablets hand a tap on a button to the page lying under it. Find the button the finger was on. */
+  const near=(el,e,slack)=>{const r=el.getBoundingClientRect();return r.width&&e.clientX>r.left-slack&&e.clientX<r.right+slack&&e.clientY>r.top-slack&&e.clientY<r.bottom+slack};
+  const missed=e=>[...root.querySelectorAll('header button,.r-arrow,.r-panel:not([hidden]) button,.r-toc:not([hidden]) button')].find(b=>{const s=getComputedStyle(b);return s.visibility!=='hidden'&&s.pointerEvents!=='none'&&near(b,e,10)});
+  const onBars=e=>[...root.querySelectorAll('header,footer,.r-panel:not([hidden]),.r-toc:not([hidden])')].some(b=>getComputedStyle(b).visibility!=='hidden'&&near(b,e,14));
   root.addEventListener('pointerup',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y,was=down;down=null;
+   if(Math.abs(dx)<=8&&Math.abs(dy)<=8){const b=missed(e);if(b){if(!scrolling()&&!busy)place();return b.click()}if(onBars(e))return}
    if(was.open)return closeSheets();
    if(window.visualViewport?.scale>1.05)return;
    if(String(getSelection())){if(!scrolling())place();return}
