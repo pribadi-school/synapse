@@ -184,3 +184,10 @@ body{background:#1d2250}
 [data-motion="off"] :is(.flock,.fly,.spark,.floaty){display:none}
 [data-motion="off"] .cloud{left:calc(var(--x)*1%)}
 @media(prefers-reduced-motion:reduce){.flock,.fly,.spark,.floaty{display:none}.cloud{left:calc(var(--x)*1%)}}
+/* the little menu under the profile button */
+header.top{position:relative;z-index:6}
+.account{position:relative}
+.account .pop{display:flex;flex-direction:column;gap:2px;width:min(260px,86vw);top:calc(100% + 8px);text-align:left;text-shadow:none;padding:8px}
+.account .acct{padding:6px 10px 10px;overflow-wrap:anywhere;border-bottom:1px solid var(--edge);margin-bottom:4px}
+.account .pop>button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:11px;text-align:left}
+.account .pop>button:hover{background:color-mix(in srgb,var(--ink,#1b2450) 8%,transparent)}

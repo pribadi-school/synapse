@@ -26,7 +26,7 @@ function shell(){
  <div class="main"><header class="top"><button class="ib" data-act="mini" aria-label="Collapse sidebar">${ic('sidebar-simple')}</button>
  <button class="capbtn" data-act="nav" data-id="capture">${ic('lightning')}<span class="cap-l">Capture a task, meeting or reminder…</span></button><span class="grow"></span>
  ${musicButton()}<button class="ib" data-act="nav" data-id="notifications" aria-label="Notifications">${ic('bell')}${unread?'<span class="dot"></span>':''}</button>
- <button class="who row" data-act="nav" data-id="settings" aria-label="Account and settings">${avatar(S.me.id,24)}<span class="lbl">${esc(first(me()))}</span></button></header>
+ <div class="account" data-key="account"><button class="who row" data-act="account" aria-label="Account" aria-expanded="${!!UI.account}">${avatar(S.me.id,24)}<span class="lbl">${esc(first(me()))}</span></button>${UI.account?`<div class="pop" data-key="account-pop"><div class="acct"><b>${esc(me().name)}</b><br><span class="small muted">${esc(me().email)}</span></div><button data-act="nav" data-id="settings">${ic('gear-six')} Settings and appearance</button><button data-act="signout">${ic('sign-out')} Sign out</button></div>`:''}</div></header>
  <main class="scroll" id="scroll"><div class="page" data-key="${UI.view}">${(V[UI.view]||V.overview)()}</div></main></div></div>`;
 }
 

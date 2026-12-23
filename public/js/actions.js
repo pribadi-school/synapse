@@ -62,7 +62,8 @@ function need(){
 
 const A={
  ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,
- nav(id){UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
+ account(){UI.account=!UI.account},
+ nav(id){UI.account=false;UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
  dock(id){if(id==='home'){UI.sub=null;A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
  scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},plevel(id){UI.plevel=id},announce(){UI.modal={type:'announce'}},person(id){UI.modal={type:'person',id}},
@@ -185,7 +186,7 @@ async function run(fn){
  try{const p=fn();render();if(p?.then){await p;render()}}
  catch(e){toast(e.message);if(e.status===409||e.status===404)await refresh();else render()}
 }
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;run(()=>A[el.dataset.act]?.(el.dataset.id,el))});
+document.addEventListener('click',e=>{if(UI.account&&!e.target.closest('.account')){UI.account=false;render()}const el=e.target.closest('[data-act]');if(!el||el.disabled)return;run(()=>A[el.dataset.act]?.(el.dataset.id,el))});
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.dataset.busy)return;f.dataset.busy=1;await run(()=>F[f.dataset.form]?.(Object.fromEntries(new FormData(f)),f));delete f.dataset.busy});
 document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k)return;
  if(k==='progress')task(el.dataset.id).progress=+el.value;
@@ -213,7 +214,7 @@ document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=
   ulink:()=>{if(v){el.value='';return unitPatch({link:v})}},
   ptitle:()=>adminDo('PATCH','/people/'+id,{title:v}),plevelset:()=>adminDo('PATCH','/people/'+id,{level:v}).then(()=>toast('Level updated')).catch(x=>{el.value=el.dataset.v;throw x}),prole:()=>adminDo('PATCH','/people/'+id,{role:v}).then(()=>toast('Role updated')).catch(x=>{el.value=el.dataset.v;throw x})};
  if(C[k])run(C[k])});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.sub||UI.preview){UI.sub=null;UI.preview=false}else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.account)UI.account=false;else if(UI.sub||UI.preview){UI.sub=null;UI.preview=false}else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
 addEventListener('popstate',()=>{const v=location.hash.slice(1)||'overview';if(V[v]){A.nav(v);render()}});
 addEventListener('pagehide',flushPrefs);
 
