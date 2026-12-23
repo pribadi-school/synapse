@@ -44,6 +44,8 @@ function loadConfig(env = process.env) {
     },
     // Only an Apps Script web app may be called for the whitelist sheet.
     sheetUrl: /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/,
+    // Uploaded e-books. Outside public/, so they are only served to signed-in staff.
+    booksDir: env.BOOKS_DIR || path.join(ROOT, 'storage', 'books'),
     weatherUrl: env.WEATHER_URL ?? 'https://api.open-meteo.com/v1/forecast',
     googleWeatherKey: env.GOOGLE_WEATHER_KEY || '',
     googleWeatherUrl: 'https://weather.googleapis.com/v1',

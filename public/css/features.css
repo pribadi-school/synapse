@@ -141,3 +141,21 @@ button.track:hover{transform:translateY(-2px)}button.track.on{box-shadow:inset 0
 
 /* The general text-field rule would otherwise stretch tick boxes to full width. */
 input[type=checkbox]{width:17px!important}
+/* discussion rooms */
+.posts{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto}
+.post{padding:9px 12px;border-radius:14px;background:rgb(128 128 128/.12);align-self:flex-start;max-width:min(620px,92%)}
+.post.me{align-self:flex-end;background:color-mix(in srgb,#2f5da8 16%,transparent)}
+.post p{white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0 0}.post button{text-decoration:underline}
+.people-pick{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:6px}
+/* highlights, notes and bookmarks */
+.r-page mark{color:inherit;border-radius:2px;cursor:pointer}.r-page mark.noted{border-bottom:2px solid currentColor}
+mark.yellow,.dot-c.yellow{background:rgb(255 205 40/.45)}mark.green,.dot-c.green{background:rgb(80 200 110/.42)}mark.blue,.dot-c.blue{background:rgb(70 150 255/.4)}mark.pink,.dot-c.pink{background:rgb(255 90 160/.38)}
+.r-mark{position:absolute;z-index:8;left:50%;transform:translateX(-50%);bottom:max(70px,env(safe-area-inset-bottom));width:min(360px,calc(100% - 24px));background:var(--rb);border:1px solid rgb(128 128 128/.35);border-radius:18px;box-shadow:0 18px 44px rgb(0 0 0/.3);padding:10px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.r-mark[hidden]{display:none}.r-mark-row{display:flex;align-items:center;gap:8px}.r-mark button{padding:6px 8px;border-radius:9px}
+.reader .dot-c{display:inline-block;width:28px;height:28px;padding:0;border-radius:50%;border:1px solid rgb(128 128 128/.5);flex:none}.reader .dot-c.on{outline:2px solid currentColor;outline-offset:2px}
+.r-mark textarea{width:100%;background:transparent;color:inherit;border:1px solid rgb(128 128 128/.4);border-radius:10px;padding:8px;font:inherit}
+.r-mark .r-save{align-self:flex-end;font-weight:700;background:rgb(128 128 128/.2)}
+.reader .ib[data-r=mark].on{color:#e0a800}
+.r-toc .r-tabs{margin-bottom:8px;flex:none}.r-toc .r-tabs button{text-align:center;border:0;padding:8px}
+.r-toc [data-go]{display:flex;flex-direction:column;gap:3px}.r-toc [data-go] small{opacity:.65}.r-toc [data-go] em{opacity:.8;font-size:12.5px}
+.r-toc [data-go] .dot-c{width:9px;height:9px;margin-right:6px}.r-none{padding:16px 10px;opacity:.75}

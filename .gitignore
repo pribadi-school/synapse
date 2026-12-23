@@ -8,3 +8,4 @@ tmp/
 *.zip
 *.pem
 .claude/
+storage/

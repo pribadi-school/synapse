@@ -81,30 +81,50 @@ async function chapterNode(book,n){
  walk(doc.getElementsByTagName('body')[0]||doc.documentElement,out);
  await Promise.all(jobs);return out;
 }
-async function addEpub(file){
- if(file.size>40e6)return toast('Choose an EPUB smaller than 40 MB');
- const owner=S.me.id;
- try{
-  const buf=await file.arrayBuffer(),book=await openBook(buf.slice(0));
-  let cover='';
-  if(book.cover){const d=await imageData(book.zip,book.cover);if(d)cover=await new Promise(res=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=180;c.height=270;const k=Math.max(180/img.width,270/img.height);c.getContext('2d').drawImage(img,(180-img.width*k)/2,(270-img.height*k)/2,img.width*k,img.height*k);res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>res('');img.src=d})}
-  const id=crypto.randomUUID(),kept=await bookStore.put(id,buf);
-  saveShelf([{id,user:owner,title:book.title,author:book.author,cover,chapters:book.spine.length,chapter:0,pos:0},...shelfBooks()]);
-  toast(kept?`“${book.title}” added`:`“${book.title}” added. This browser may not keep it after you close the page.`);render();
- }catch(e){toast(e.message&&!/zip|central directory/i.test(e.message)?e.message:'That file could not be read as an EPUB')}
-}
-/* the shelf list is kept in this browser too, one per account */
+/* Books live in the school library on the server. Your place in each one is remembered on this device.
+   Books added before the library existed stay on this device until their owner shares them. */
 const shelfKey=()=>'synapse.epubs.'+S.me.id;
 const shelfBooks=()=>{try{return JSON.parse(localStorage.getItem(shelfKey()))||[]}catch(e){return[]}};
 const saveShelf=list=>{try{localStorage.setItem(shelfKey(),JSON.stringify(list))}catch(e){toast('This device could not save your shelf')}};
+const placeKey=()=>'synapse.places.'+S.me.id;
+const places=()=>{try{return JSON.parse(localStorage.getItem(placeKey()))||{}}catch(e){return{}}};
+const bookMeta=id=>{const b=S.library?.find(x=>x.id===id);if(b)return{chapter:0,pos:0,...places()[id],id,title:b.title,author:b.author};const own=shelfBooks().find(x=>x.id===id);return own&&{...own,local:true}};
+const keepPlace=m=>{if(m.local){const{local,...b}=m;return saveShelf(shelfBooks().map(x=>x.id===b.id?b:x))}try{localStorage.setItem(placeKey(),JSON.stringify({...places(),[m.id]:{chapter:m.chapter,pos:m.pos}}))}catch(e){}};
+async function bookFile(meta){
+ if(meta.local)return bookStore.get(meta.id);
+ const r=await fetch('/api/library/'+encodeURIComponent(meta.id)+'/file');return r.ok?r.arrayBuffer():null;
+}
+const coverData=async book=>{
+ if(!book.cover)return'';const d=await imageData(book.zip,book.cover);if(!d)return'';
+ return new Promise(res=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=180;c.height=270;const k=Math.max(180/img.width,270/img.height);c.getContext('2d').drawImage(img,(180-img.width*k)/2,(270-img.height*k)/2,img.width*k,img.height*k);res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>res('');img.src=d});
+};
+async function shareBook(buffer){
+ if(buffer.byteLength>40e6)throw Error('Choose an EPUB smaller than 40 MB');
+ const book=await openBook(buffer.slice(0)),q=new URLSearchParams({title:book.title,author:book.author,chapters:book.spine.length});
+ const r=await fetch('/api/library?'+q,{method:'POST',headers:{'X-Synapse':'1','Content-Type':'application/epub+zip'},body:buffer});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'The book could not be uploaded');
+ S.library=j.books;
+ const cover=j.existing?'':await coverData(book);
+ if(cover)S.library=(await api('PATCH','/library/'+j.id,{cover})).books;
+ return{title:book.title,existing:j.existing,id:j.id};
+}
+async function addEpub(file){
+ toast('Uploading…');
+ try{const b=await shareBook(await file.arrayBuffer());toast(b.existing?`“${b.title}” is already in the library`:`“${b.title}” is now in the school library`);render()}
+ catch(e){toast(e.message&&!/zip|central directory/i.test(e.message)?e.message:'That file could not be read as an EPUB')}
+}
+const libCover=b=>/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(b.cover)?`<img src="${b.cover}" alt="">`:`<span>${esc(b.title)}</span>`;
+const ebook=(b,extra)=>`<div class="ebook" data-key="${b.id}"><button class="cover" data-act="readbook" data-id="${b.id}" aria-label="Read ${esc(b.title)}">${libCover(b)}</button><b>${esc(b.title)}</b><span class="small muted">${esc(b.author)}</span>${extra}</div>`;
 function shelfCard(){
- const mine=shelfBooks();
- return card('My e-books',`<div class="ebooks">${mine.map(b=>`<div class="ebook" data-key="${b.id}"><button class="cover" data-act="readbook" data-id="${b.id}" aria-label="Read ${esc(b.title)}">${/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(b.cover)?`<img src="${b.cover}" alt="">`:`<span>${esc(b.title)}</span>`}</button><b class="small">${esc(b.title)}</b><span class="small muted">${esc(b.author)}</span>${bar(Math.round((b.chapter+b.pos)/b.chapters*100))}<button class="btn ghost" data-act="delbook" data-id="${b.id}">Remove</button></div>`).join('')}
- <label class="ebook add">${ic('upload-simple',true)}<b>Upload EPUB</b><span class="small muted">From this device</span><input type="file" id="epubin" accept=".epub,application/epub+zip" data-file="epub"></label></div><p class="small muted">Only you see your books. They are kept in this browser and are not uploaded to a server. Add only books you are allowed to use.</p>`);
+ if(!S.library)return card('School e-library',loadState('library'));
+ const own=shelfBooks();
+ return card('School e-library',`<div class="ebooks">${S.library.map(b=>{const at=places()[b.id];return ebook(b,`<span class="small muted">${at?Math.round((at.chapter+at.pos)/b.chapters*100)+'% read':b.by?'Added by '+esc(first({name:b.by})):''}</span>${b.removable?`<button class="btn ghost" data-act="delshared" data-id="${b.id}">Remove</button>`:''}`)}).join('')}
+ <label class="ebook add">${ic('upload-simple',true)}<b>Upload EPUB</b><span class="small muted">Shared with all staff</span><input type="file" id="epubin" accept=".epub,application/epub+zip" data-file="epub"></label></div><p class="small muted">Everyone at school can read what you upload. Add only books the school is allowed to share.</p>`)+
+ (own.length?card('Only on this device',`<div class="ebooks">${own.map(b=>ebook(b,`<button class="btn" data-act="sharebook" data-id="${b.id}">Share with everyone</button><button class="btn ghost" data-act="delbook" data-id="${b.id}">Remove</button>`)).join('')}</div><p class="small muted">Added before the library. Nobody else can see these unless you share them.</p>`):'');
 }
 /* The reading screen. Tap the middle to show or hide the bars, tap or swipe the sides to turn. */
 const Reader=(()=>{
- let root,book,meta,busy=false,page=0,pages=1,timer,saveTimer;
+ let root,book,meta,marks,busy=false,page=0,pages=1,timer,saveTimer;
  const DEFAULTS={size:18,tone:'sepia',turn:'flip',font:'fraunces',line:'normal',margin:'normal',justify:false,bg:'#e8f0e4'};
  const THEMES={light:['Original','#ffffff','#1d1d1f'],sepia:['Paper','#f6eddc','#3d3022'],gray:['Quiet','#4a4a4d','#e8e8ea'],dark:['Night','#14151f','#d9dbe8'],black:['Black','#000000','#c9c9ce']};
  const FONTS={fraunces:['Fraunces','var(--serif)'],newyork:['New York','ui-serif,"New York","Iowan Old Style",serif'],georgia:['Georgia','Georgia,serif'],palatino:['Palatino','"Palatino Linotype",Palatino,"Book Antiqua",serif'],jakarta:['Jakarta','"Plus Jakarta Sans",sans-serif'],system:['System','-apple-system,system-ui,"Segoe UI",Roboto,sans-serif']};
@@ -128,7 +148,7 @@ const Reader=(()=>{
  const step=()=>viewEl().clientWidth+parseFloat(pageEl().style.columnGap||0);
  const shift=()=>`translateX(${-page*step()}px)`;
  const place=()=>{pageEl().style.transform=shift()};
- const keep=()=>saveShelf(shelfBooks().map(b=>b.id===meta.id?meta:b));
+ const keep=()=>keepPlace(meta);
  function status(){
   const v=viewEl();
   if(scrolling()){const room=v.scrollHeight-v.clientHeight;meta.pos=room>0?v.scrollTop/room:0;pages=Math.max(1,Math.ceil(v.scrollHeight/v.clientHeight));page=Math.min(pages-1,Math.round(meta.pos*(pages-1)))}
@@ -141,6 +161,7 @@ const Reader=(()=>{
   bar.setAttribute('aria-valuetext',`${title}, ${done}% of the book`);
   q('.r-arrow.prev').disabled=!meta.chapter&&!page;
   q('.r-arrow.next').disabled=meta.chapter===book.spine.length-1&&page===pages-1;
+  marks?.button();
   clearTimeout(saveTimer);saveTimer=setTimeout(()=>root&&keep(),250);
  }
  function layout(pos){
@@ -230,53 +251,68 @@ const Reader=(()=>{
   q('.r-toc').hidden=true;
   const node=await chapter(n);
   if(root!==mine)return;
-  const put=()=>{meta.chapter=n;pageEl().replaceChildren(node);layout(pos)};
+  const put=()=>{meta.chapter=n;pageEl().replaceChildren(node);marks?.paint();layout(pos)};
   const d=dir??Math.sign(n-meta.chapter);
   if(d)await turn(d,put);else put();
   busy=false;
   q('.r-toc').querySelectorAll('[data-ch]').forEach(b=>b.classList.toggle('on',+b.dataset.ch===n));
  }
  const bars=show=>{root.classList.toggle('bare',!(show??root.classList.contains('bare')));if(root.classList.contains('bare'))closeSheets()};
- const closeSheets=()=>{q('.r-toc').hidden=true;q('.r-panel').hidden=true};
- function close(){if(!root)return;leaveFull();keep();root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';render()}
+ const closeSheets=()=>{q('.r-toc').hidden=true;q('.r-panel').hidden=true;marks?.hide()};
+ function close(){if(!root)return;marks?.stop();marks=null;leaveFull();keep();root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';render()}
  const onResize=()=>{clearTimeout(timer);timer=setTimeout(relayout,150)};
  dark.addEventListener?.('change',()=>root&&style());
  async function open(id){
-  meta=shelfBooks().find(b=>b.id===id);if(!meta)return;
-  const buf=await bookStore.get(id);
-  if(!buf){toast('The file is no longer in this browser. Upload it again.');return}
+  meta=bookMeta(id);if(!meta)return;
+  const buf=await bookFile(meta);
+  if(!buf){toast(meta.local?'The file is no longer in this browser. Upload it again.':'That book could not be downloaded. Try again.');return}
   try{book=await openBook(buf.slice(0))}catch(e){return toast(e.message)}
-  root?.remove();busy=false;root=document.createElement('div');root.className='reader';root.tabIndex=-1;root.setAttribute('role','dialog');root.setAttribute('aria-label',meta.title);
+  marks?.stop();marks=null;root?.remove();busy=false;root=document.createElement('div');root.className='reader';root.tabIndex=-1;root.setAttribute('role','dialog');root.setAttribute('aria-label',meta.title);
   root.innerHTML=`<div class="r-running"></div><div class="r-folio"></div>
   <div class="r-stage"><div class="r-sheet"><div class="r-view"><article class="r-page"></article></div></div></div>
   <button class="r-arrow prev" data-r="prev" aria-label="Previous page">${ic('caret-left')}</button><button class="r-arrow next" data-r="next" aria-label="Next page">${ic('caret-right')}</button>
-  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b>${canFull()?`<button class="ib" data-r="full" aria-label="Full screen" title="Full screen">${ic('arrows-out')}</button>`:''}<button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
+  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b><button class="ib" data-r="mark" aria-label="Bookmark this page">${ic('bookmark-simple')}</button>${canFull()?`<button class="ib" data-r="full" aria-label="Full screen" title="Full screen">${ic('arrows-out')}</button>`:''}<button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
   <footer><input class="r-scrub" type="range" min="0" max="1000" aria-label="Place in the book"><div><span class="r-where" aria-live="polite"></span><span class="r-pct"></span></div></footer>
   <nav class="r-toc" aria-label="Contents" hidden><h3>Contents</h3>${book.titles.map((t,i)=>`<button data-ch="${i}">${esc(t)}</button>`).join('')}</nav>
   <div class="r-panel" hidden></div>`;
   let down=null;
   const stage=()=>q('.r-stage'),sliding=()=>prefsR().turn==='slide'&&!calm();
-  root.addEventListener('pointerdown',e=>{down=e.target.closest('.r-stage')&&e.button===0?{x:e.clientX,y:e.clientY,open:!q('.r-panel').hidden||!q('.r-toc').hidden}:null});
+  root.addEventListener('pointerdown',e=>{if(marks?.contains(e.target)){down=null;return}down=e.target.closest('.r-stage')&&e.button===0?{x:e.clientX,y:e.clientY,open:!q('.r-panel').hidden||!q('.r-toc').hidden}:null});
   /* in Slide mode the page follows the finger */
-  root.addEventListener('pointermove',e=>{if(!down||busy||down.open||!sliding()||e.pointerType==='mouse')return;const dx=e.clientX-down.x;if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(e.clientY-down.y))pageEl().style.transform=`${shift()} translateX(${dx}px)`});
+  root.addEventListener('pointermove',e=>{if(!down||busy||down.open||!sliding()||e.pointerType==='mouse'||String(getSelection()))return;const dx=e.clientX-down.x;if(Math.abs(dx)>10&&Math.abs(dx)>Math.abs(e.clientY-down.y))pageEl().style.transform=`${shift()} translateX(${dx}px)`});
   root.addEventListener('pointercancel',()=>{down=null;if(!scrolling())place()});
   root.addEventListener('pointerup',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y,was=down;down=null;
    if(was.open)return closeSheets();
+   if(String(getSelection())){if(!scrolling())place();return}
    if(!scrolling()&&Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))return go(dx<0?1:-1);
    if(!scrolling()&&!busy)place();
-   if(Math.abs(dx)>8||Math.abs(dy)>8||e.target.closest('a,button')||String(getSelection()))return;
+   if(Math.abs(dx)>8||Math.abs(dy)>8||e.target.closest('a,button'))return;
+   if(marks?.tap(e))return;
+   if(marks?.open)return marks.hide();
    const r=stage().getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
    if(!scrolling()&&x>.72)go(1);else if(!scrolling()&&x<.28)go(-1);else bars()});
   root.addEventListener('click',e=>{e.stopPropagation();
+   if(marks?.click(e))return;
    const c=e.target.closest('[data-ch]');if(c){e.preventDefault();q('.r-toc').hidden=true;return jump(+c.dataset.ch)}
    const s=e.target.closest('[data-set]');if(s)return change(s.dataset.set,s.dataset.v);
    const k=e.target.closest('[data-r]')?.dataset.r,r=prefsR();if(!k)return;
    if(k==='close')return close();if(k==='full')return toggleFull();if(k==='prev')return go(-1);if(k==='next')return go(1);
    if(k==='prevch')return jump(meta.chapter-1,0,-1);if(k==='nextch')return jump(meta.chapter+1,0,1);
-   if(k==='toc'){const t=q('.r-toc'),show=t.hidden;closeSheets();t.hidden=!show;return}
+   if(k==='toc'){const t=q('.r-toc'),show=t.hidden;closeSheets();if(show)marks?.panel();t.hidden=!show;return}
+   if(k==='mark')return marks?.bookmark();
    if(k==='look'){const p=q('.r-panel'),show=p.hidden;closeSheets();if(show){panel();p.hidden=false}return}
    if(k==='smaller')change('size',Math.max(14,r.size-2));if(k==='bigger')change('size',Math.min(32,r.size+2));
    if(k==='justify')change('justify',!r.justify)});
+  const stepTo=x=>{
+   if(x.kind==='bookmark')return jump(x.chapter,x.start/1e6,0);
+   const reveal=()=>{const el=pageEl().querySelector(`mark[data-m="${x.id}"]`);if(!el)return;
+    if(scrolling())return el.scrollIntoView({block:'center'});
+    page=Math.max(0,Math.min(pages-1,Math.floor((el.getClientRects()[0].left-pageEl().getBoundingClientRect().left)/step())));place();status()};
+   if(x.chapter===meta.chapter)reveal();else jump(x.chapter,0,0).then(reveal);
+  };
+  marks=Marks({root,meta,titles:book.titles,pageEl,alive:()=>!!root,go:stepTo,
+   onPage:pos=>scrolling()?Math.abs(meta.pos-pos)<.5/pages:Math.min(pages-1,Math.round(pos*pages))===page,
+   pageText(){const v=viewEl().getBoundingClientRect();const el=[...pageEl().querySelectorAll('p,h1,h2,h3,li,blockquote')].find(n=>[...n.getClientRects()].some(r=>r.right>v.left+4&&r.left<v.right-4&&r.bottom>v.top+4&&r.top<v.bottom));return(el?.textContent||'').trim().replace(/\s+/g,' ')}});
   root.addEventListener('change',e=>{e.stopPropagation();
    if(e.target.type==='color'){prefsR().bg=e.target.value;change('tone','custom')}
    if(e.target.classList.contains('r-scrub')){const at=Math.min(.999,e.target.value/1000)*book.spine.length,n=Math.floor(at);e.target.blur();jump(n,at-n,0)}});
@@ -287,7 +323,7 @@ const Reader=(()=>{
   await document.fonts?.ready;
   jump(meta.chapter,meta.pos,0);
  }
- document.addEventListener('keydown',e=>{if(!root||e.target.matches?.('input'))return;
+ document.addEventListener('keydown',e=>{if(!root||e.target.matches?.('input,textarea'))return;
   if((e.key==='f'||e.key==='F')&&!e.metaKey&&!e.ctrlKey)return toggleFull();
   if(e.key==='Escape'){if(fullEl())return;if(!q('.r-panel').hidden||!q('.r-toc').hidden)return closeSheets();return close()}
   if(e.target.matches?.('button')&&(e.key===' '||e.key==='Enter'))return;
@@ -298,6 +334,8 @@ const Reader=(()=>{
 })();
 const readerActions={
  readbook(id){Reader.open(id)},
+ async sharebook(id){const buf=await bookStore.get(id);if(!buf)return toast('The file is no longer in this browser. Upload it again.');toast('Uploading…');const b=await shareBook(buf);saveShelf(shelfBooks().filter(x=>x.id!==id));bookStore.del(id);toast(`“${b.title}” is now in the school library`)},
+ delshared(id){const b=S.library.find(x=>x.id===id);confirmBox('Remove this book?',`“${b.title}” will be removed from the library for everyone.`,'Remove',async()=>{S.library=(await api('DELETE','/library/'+id)).books})},
  delbook(id){const b=shelfBooks().find(x=>x.id===id);confirmBox('Remove this book?',`“${b.title}” and your place in it will be removed from this browser.`,'Remove',()=>{saveShelf(shelfBooks().filter(x=>x.id!==id));bookStore.del(id)})}
 };
 

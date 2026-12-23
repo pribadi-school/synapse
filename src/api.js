@@ -274,6 +274,8 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   const ORG = ['units', 'users', 'perms', 'tasks'];
   const configure = async (req, res, next) => { req.org = await org(req); if (!req.org.canConfigure) throw new ApiError(403, 'Only school leadership can change the structure'); next(); };
   const unit = req => req.org.units.find(u => u.id === req.params.id) || no();
+  require('./rooms').mount(r, { pool });
+  require('./library').mount(r, { pool, config, audit: (...a) => audit(...a) });
   require('./whitelist').mount(r, { pool, config, audit: (...a) => audit(...a) });
   const audit = (req, action, detail) => db('INSERT INTO audit (user_id, action, detail) VALUES (?,?,?)', [req.user.id, action, String(detail).slice(0, 300)]);
   r.post('/units', configure, async (req, res) => { const parent = req.org.units.find(u => u.id === req.body.parent) || no(), name = str(req.body.name, 'Name', 120); await db('INSERT INTO units (id, name, parent_id, sort) VALUES (?,?,?,100)', [newId(), name, parent.id]); await audit(req, 'unit.create', name); send(req, res, ...ORG); });
