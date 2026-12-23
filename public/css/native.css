@@ -119,3 +119,26 @@ html:has(body>.reader) #sky,html:has(body>.reader) #root,html:has(body>.reader) 
 .reader.bare.scrolling .r-page{padding:calc(env(safe-area-inset-top) + 12px) 0 calc(env(safe-area-inset-bottom) + 12px)}
 .reader.bare.scrolling :is(.r-running,.r-folio){display:none}
 .reader.bare.scrolling::after{content:"";position:absolute;top:0;left:0;right:0;height:calc(env(safe-area-inset-top) + 8px);background:linear-gradient(var(--rb) 45%,transparent);pointer-events:none;z-index:3}
+
+/* task rows: one line when there is room, a small card each when it is narrow */
+.task .t-prog{width:60px;flex:none}
+.task .t-prog small{display:none}
+.list:has(>.task){container:tasks/inline-size}
+@container tasks (max-width:500px){
+ .list>.task{display:grid;grid-template-columns:22px minmax(0,1fr) auto;grid-template-areas:"check title title" ". prog tag";column-gap:12px;row-gap:10px;align-items:center;padding:13px 14px;margin-top:8px;border:1px solid var(--line);border-radius:16px;background:rgb(128 128 128/.07)}
+ .list>.task:first-child{margin-top:0;border-top:1px solid var(--line)}
+ .task>:first-child{grid-area:check;align-self:start;margin-top:1px}
+ .task>.grow{grid-area:title;min-width:0;overflow-wrap:anywhere;line-height:1.35}
+ .task>.grow .small{display:block;margin-top:3px}
+ .task .t-prog{grid-area:prog;width:auto;display:flex;align-items:center;gap:8px}
+ .task .t-prog .bar{flex:1}
+ .task .t-prog small{display:block;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:30px}
+ .task>.tag{grid-area:tag;justify-self:end}
+}
+/* phone: the filter tabs share one line */
+@media(max-width:600px){
+ .page>.tabs{align-self:stretch;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ .page>.tabs button{flex:1 0 auto;white-space:nowrap;padding:8px 10px}
+}
+/* very narrow: two by two, so no filter is cut off */
+@media(max-width:380px){.page>.tabs{display:grid;grid-template-columns:1fr 1fr}}
