@@ -70,8 +70,10 @@ const A={
  scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},plevel(id){UI.plevel=id},announce(){UI.modal={type:'announce'}},person(id){UI.modal={type:'person',id}},
  widgets(){UI.modal={type:'widgets'}},wtoggle(id){const w=prefs().widgets;w[id]=w[id]===false;savePrefs()},
  fav(id){prefs().favs[id]=!prefs().favs[id];savePrefs()},
- async signout(){Music.stop();Reader.close();flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
- async alerts(){if(!prefs().alerts){if(!('Notification'in window))return toast('This browser has no notifications');if(await Notification.requestPermission()!=='granted')return toast('Allow notifications for this site in your browser first')}prefs().alerts=!prefs().alerts;savePrefs()},
+ async signout(){await Push.disable();Music.stop();Reader.close();flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
+ async alerts(){if(prefs().alerts&&Push.on){await Push.disable();prefs().alerts=false}else prefs().alerts=await Push.enable();savePrefs()},
+ async pushon(){if(await Push.enable()){prefs().alerts=true;savePrefs()}},
+ pushlater(){try{localStorage.setItem('pushlater','1')}catch(e){/* private window */}},
  async dose(i){const h=habits().find(x=>x.type==='med'),on=!h.taken[i];h.taken[i]=on;h.value+=on?1:-1;if(on)UI.pop={type:'med',i:+i,done:h.value>=h.target};render();await sync('POST',`/habits/${h.id}/dose`,{dose:+i})},editmed(){UI.modal={type:'med',meds:medDraft(habits().find(h=>h.type==='med')?.meds)}},
  filter(id){UI.filter=id},open(id){UI.modal=null;UI.drawer=id},close(){UI.drawer=null},closem(){UI.modal=null},
  new(){UI.modal={type:'task'};wantPeople()},delegate(){UI.modal={type:'task',delegate:true};wantPeople()},edit(id){UI.modal={type:'task',id,delegate:task(id).assignee!==S.me.id};wantPeople()},
@@ -237,7 +239,7 @@ function take(st){
 }
 async function refresh(){try{const j=await api('GET','/state');take(j);render()}catch(e){if(!e.status)toast(e.message)}}
 const busy=()=>DRAG.on||UI.modal||UI.breath.on||pending||document.activeElement?.matches('input,textarea,select');
-function alertUser(text){toast(text);if(prefs().alerts&&'Notification'in window&&Notification.permission==='granted')try{new Notification('Pribadi Synapse',{body:text,icon:'/img/apple-touch-icon.png'})}catch(e){/* some phones only allow this from a service worker */}}
+function alertUser(text){toast(text);if(!Push.on&&prefs().alerts&&'Notification'in window&&Notification.permission==='granted')try{new Notification('Pribadi Synapse',{body:text,icon:'/img/apple-touch-icon.png'})}catch(e){/* some phones only allow this from a service worker */}}
 function remind(now){
  S.tasks.filter(t=>t.assignee===S.me.id&&t.status!=='completed'&&t.reminder===today()+' '+now).forEach(t=>alertUser('Reminder: '+t.title.replace(/^Reminder: /,'')));
  habits().forEach(h=>{if(h.type==='med')h.doses.forEach((t,i)=>{if(t===now&&!h.taken[i])alertUser('Time for your '+now+' dose')});else if(h.reminder===now&&h.value<h.target)alertUser('Time for: '+h.name)});
@@ -249,6 +251,7 @@ async function boot(){
  catch(e){document.querySelector('.splash b').textContent=e.message;document.querySelector('.splash').classList.add('stay');return}
  UI.book=S.books[0]?.id;
  const v=q.get('view')||location.hash.slice(1);if(V[v])A.nav(v);
+ if(q.get('task')&&S.tasks.some(t=>t.id===q.get('task')))UI.drawer=q.get('task');
  history.replaceState(null,'','/'+(UI.view==='overview'?'':'#'+UI.view));
  render();
  const E_={cancelled:'Google was not connected','other-account':'Use the same Google account you sign in with','not-granted':'Google access was not granted. Tick the box on Google’s page and try again.',google:'Google sign-in did not finish. Try again.'};
@@ -262,5 +265,6 @@ async function boot(){
   if(!document.hidden&&!busy()&&Date.now()-lastSync>9e4){lastSync=Date.now();refresh()}},1000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy()&&Date.now()-lastSync>3e4)refresh()});
  addEventListener('resize',()=>{if(columns()!==lastCols){lastCols=columns();render()}});
+ Push.start().catch(()=>{});
 }
 boot();

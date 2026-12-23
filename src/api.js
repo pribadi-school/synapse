@@ -11,7 +11,7 @@ const limit = require('./limit');
 const LABEL = { assigned: 'assigned', acknowledged: 'acknowledged', in_progress: 'in progress', in_review: 'in review', completed: 'completed', blocked: 'blocked' };
 const no = () => { throw new ApiError(404, 'This item no longer exists or is not yours'); };
 
-module.exports = function api(config, pool, { sessions, google, weather }) {
+module.exports = function api(config, pool, { sessions, google, weather, push }) {
   const r = express.Router();
   r.use(async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -19,6 +19,8 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
     if (req.method !== 'GET' && req.headers['x-synapse'] !== '1') throw new ApiError(403, 'Request refused');
     req.user = await sessions.read(req);
     if (!req.user) throw new ApiError(401, 'Please sign in again');
+    // whatever a change wrote into the notifications goes out to phones once the answer is sent
+    if (req.method !== 'GET') res.on('finish', () => push.flush());
     next();
   });
   r.use(limit(240, 6e4, req => req.user.id));
@@ -359,6 +361,7 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   const configure = async (req, res, next) => { req.org = await org(req); if (!req.org.canConfigure) throw new ApiError(403, 'Only school leadership can change the structure'); next(); };
   const unit = req => req.org.units.find(u => u.id === req.params.id) || no();
   require('./rooms').mount(r, { pool });
+  push.mount(r);
   require('./library').mount(r, { pool, config, audit: (...a) => audit(...a) });
   require('./whitelist').mount(r, { pool, config, audit: (...a) => audit(...a) });
   const audit = (req, action, detail) => db('INSERT INTO audit (user_id, action, detail) VALUES (?,?,?)', [req.user.id, action, String(detail).slice(0, 300)]);

@@ -107,3 +107,6 @@ html:has(.splash:not(.bye) .intro>*) #sky,html:has(.splash:not(.bye) .intro>*) #
 /* a book is open: nothing of the app shows through behind it */
 html:has(body>.reader) #sky,html:has(body>.reader) #root,html:has(body>.reader) #dock{visibility:hidden}
 @media(max-width:600px){.reader .r-panel:not(#_){top:auto}}
+
+/* phone: the text settings take the lower part only, so the page stays in view while adjusting */
+@media(max-width:600px){.reader .r-panel:not(#_){top:auto;max-height:44%;box-shadow:0 -10px 30px rgb(0 0 0/.18)}}
