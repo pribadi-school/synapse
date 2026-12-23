@@ -36,11 +36,13 @@ test('a new task and a comment reach the person’s phone, readable only there',
   assert.equal(sent.length, 1);
   assert.match(sent[0].headers.Authorization, /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]{80,}$/);
   const m = p.read(sent[0].body);
+  assert.equal(m.title, 'Added to a task');
   assert.match(m.body, /added you to work on “Lab report”/);
   assert.match(m.url, /^\/\?task=/);
   const id = r.body.tasks.find(t => t.title === 'Lab report').id;
   await mate('POST', `/api/tasks/${id}/items`, { kind: 'comment', value: 'Please check' });
   await wait(2);
+  assert.equal(p.read(sent[1].body).title, 'New comment');
   assert.match(p.read(sent[1].body).body, /commented on/);
 });
 
@@ -60,7 +62,8 @@ test('medication and meeting reminders go out once, at their time', async () => 
   assert.equal(sent.length, 1);
   assert.equal(p.read(sent[0].body).body, 'Amoxicillin 500 mg at 20:00');
   await push.tick(at('07:52'));
-  assert.equal(p.read(sent[1].body).title, 'Teachers’ meeting');
+  assert.equal(p.read(sent[1].body).title, 'Meeting soon');
+  assert.equal(p.read(sent[1].body).body, 'Teachers’ meeting at 08:00');
 });
 
 test('only real push services are accepted, and dead devices are forgotten', async () => {
@@ -70,4 +73,12 @@ test('only real push services are accepted, and dead devices are forgotten', asy
   assert.equal((await c('POST', '/api/push/test')).body.sent, 0);
   const [left] = await s.pool.query("SELECT * FROM push_subs WHERE user_id = 'arif'");
   assert.equal(left.length, 0);
+});
+
+test('each kind of notification gets its own first line', () => {
+  const { titleFor } = require('../src/push');
+  assert.equal(titleFor('Ratna delegated “Prepare exam room” to you.'), 'New task');
+  assert.equal(titleFor('Ratna commented on “Why it is now completed.”.'), 'New comment');
+  assert.equal(titleFor('Ratna: “Prepare exam room” is now completed.'), 'Task completed');
+  assert.equal(titleFor('Announcement for everyone from Ratna: she added you to the project “X”.'), 'Announcement');
 });
