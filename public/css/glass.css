@@ -156,10 +156,9 @@ body{background:#1d2250}
  .dock-bg{position:absolute;inset:0;overflow:hidden;border-radius:24px}
  .dock{transform-origin:50% 100%;transition:transform .55s cubic-bezier(.34,1.45,.5,1)}
  .dock>button{transition:color .25s}
- [data-scrolling] .dock{transform:translateY(4px) scale(.66);transition-duration:.35s;transition-timing-function:cubic-bezier(.3,.9,.3,1)}
- [data-scrolling] .dock>button{color:transparent}
- [data-scrolling] .dock>button i{color:var(--muted)}
- .dock-bg{transition:border-radius .35s}[data-scrolling] .dock-bg{border-radius:38px}
+ [data-scrolling] .dock{transform:translateY(2px) scale(.85);transition-duration:.35s;transition-timing-function:cubic-bezier(.3,.9,.3,1)}
+ [data-scrolling] .dock>button:not(.on){color:color-mix(in srgb,var(--muted) 55%,transparent)}
+ .dock-bg{transition:border-radius .35s}[data-scrolling] .dock-bg{border-radius:32px}
  [data-motion="off"] .dock{transition:none}
  @media(prefers-reduced-motion:reduce){.dock{transition:none}}
  .slide{position:absolute;top:0;bottom:0;display:flex;width:calc(200% + 112px);left:calc((var(--i) + .5)*20% - 100% - 56px);transition:left .55s cubic-bezier(.45,1.25,.4,1)}
