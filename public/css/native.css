@@ -16,7 +16,7 @@ button:not(:disabled):active,a.btn:active,.gbtn:active,label:active,[role=button
 .dock>button:active i,.sheet-grid button:active span{transform:scale(.88)}
 
 /* Pinch zoom stays on, in the reader too. A page turn does not start while zoomed in. */
-.r-stage{touch-action:pan-y pinch-zoom}
+.r-stage{touch-action:pan-y}
 [data-zoomed] .r-stage{touch-action:auto}
 
 /* Phones zoom the page by themselves when a field's text is under 16px. */
@@ -179,3 +179,6 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.3em}
 input[type=checkbox]:not(#_){-webkit-appearance:none;appearance:none;width:20px!important;height:20px;min-width:20px!important;border:1.8px solid var(--secondary);border-radius:6px;background:transparent;display:grid;place-content:center;padding:0}
 input[type=checkbox]:not(#_):checked{background:var(--primary);border-color:var(--primary)}
 input[type=checkbox]:checked::after{content:"";width:5px;height:10px;border:solid var(--on-primary);border-width:0 2.5px 2.5px 0;translate:0 -1px;rotate:45deg}
+
+/* no pinch to zoom anywhere */
+html{touch-action:pan-x pan-y}
