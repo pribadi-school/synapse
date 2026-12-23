@@ -201,7 +201,7 @@ const delegateBtn=()=>`<button class="btn pri" data-act="delegate">${ic('paper-p
 V.m_overview=()=>{
  const t=mgmtTasks(),g=[['Awaiting acknowledgment','assigned'],['In progress','in_progress'],['Awaiting review','in_review'],['Completed','completed']];
  const attention=t.filter(x=>x.status==='blocked'||overdue(x));
- const title=isLeader()?'School leadership':me().role==='counselor'?'Guidance':'Department';
+ const title=isLeader()?'Management':me().role==='counselor'?'Guidance':'Department';
  return head(title+' overview','Where can you offer support today?',delegateBtn())+
  `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">${g.map(([l,s])=>`<section class="card"><b class="num" style="font:500 32px var(--serif)">${t.filter(x=>x.status===s).length}</b><p class="muted">${l}</p></section>`).join('')}</div>`+
  `<div class="cols"><div class="stack">${card('Needs attention',rows(attention,true,'Nothing is blocked or overdue.'))}${card('Awaiting review',rows(t.filter(x=>x.status==='in_review'),true,'No tasks are waiting for review.'))}${card('In progress and pending',rows(t.filter(x=>['assigned','acknowledged','in_progress'].includes(x.status)),true,'No open team tasks.'))}</div><div class="stack">${card(isLeader()?'Division workload':'Team workload',isLeader()?unitLoad():loadRows(team()))}

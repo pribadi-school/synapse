@@ -4,7 +4,7 @@ const { rows, one } = require('./db');
 const { ApiError, str, int, pick, url } = require('./check');
 const { sha256, token } = require('./crypto');
 
-const ROLES = ['teacher', 'staff', 'counselor', 'divhead', 'leader'];
+const ROLES = ['teacher', 'staff', 'counselor', 'divhead', 'leader', 'itmarketing', 'administration'];
 module.exports = (r, config, pool, { audit }) => {
   const admin = (req, res, next) => { if (!req.user.is_admin) throw new ApiError(403, 'Administrators only'); next(); };
   const overview = async (req, res, extra = {}) => res.json({

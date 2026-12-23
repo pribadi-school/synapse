@@ -11,7 +11,7 @@ const PALETTES={
  'Ocean Breeze':['#1f7591','#a3d5e0','#2fa7a0','#e8f2f5','#121f27'],
  'Warm Sand':['#8a6234','#e4cfa8','#bf8a3e','#f3eee4','#211c16'],
  'Midnight Bloom':['#7a4fa8','#c6a9e4','#d46a9f','#eeeaf4','#171226']};
-const ROLES={teacher:'Teacher',staff:'Staff',counselor:'Guidance counselor',divhead:'Division head',leader:'School leadership'};
+const ROLES={leader:'Management',teacher:'Teacher',staff:'Staff',itmarketing:'IT & Marketing',administration:'Administration',counselor:'Guidance counselor',divhead:'Division head'};
 
 let S={};
 const UI={view:'overview',ws:'personal',drawer:null,modal:null,filter:'open',book:null,day:ymd(),month:ymd().slice(0,7),week:0,unit:'ms',mail:null,chat:[],capture:null,scene:null,drive:'',breath:{pattern:'box',minutes:3}};
