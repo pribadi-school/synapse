@@ -71,7 +71,9 @@ module.exports = function google(config, pool) {
     if (r.status === 204) return null;
     const j = await r.json().catch(() => null);
     if (!r.ok) {
-      console.error('Google', service, r.status, j?.error?.status || '');
+      const why = j?.error?.errors?.[0]?.reason || j?.error?.details?.find(d => d.reason)?.reason || '';
+      console.error('Google', service, r.status, j?.error?.status || '', why);
+      if (why === 'accessNotConfigured' || why === 'SERVICE_DISABLED') throw new ApiError(502, `The Google ${{ calendar: 'Calendar', gmail: 'Gmail', drive: 'Drive', tasks: 'Tasks' }[service] || service} API is not switched on for Synapse yet. Ask the administrator to enable it in Google Cloud.`);
       if (r.status === 404 || r.status === 410) throw new ApiError(404, 'Google no longer has this item');
       throw new ApiError(502, r.status === 403 ? 'Google refused this request. Ask the administrator to check that the service is enabled.' : 'Google did not answer. Try again in a moment.');
     }
