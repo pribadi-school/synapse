@@ -70,9 +70,6 @@ body{background:#1d2250}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
 .temp{font-size:56px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
 .weather .wi{filter:drop-shadow(0 3px 8px rgb(20 25 70/.3))}
-.days{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
-.days button{display:flex;flex-direction:column;align-items:center;font-size:11.5px;text-shadow:inherit;padding:4px 0 6px;border-bottom:2px solid transparent;transition:border-color .3s,transform .3s var(--ease)}
-.days button:hover{transform:translateY(-3px)}.days button.on{border-color:currentColor}
 .preview{position:absolute;right:4px;top:6px}
 .pill{display:flex;align-items:center;gap:7px;border-radius:20px;padding:6px 13px;font-size:12px;font-weight:700}
 .pop{position:absolute;right:0;top:42px;width:min(300px,86vw);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--edge);border-radius:18px;padding:13px;box-shadow:0 20px 40px -18px rgb(10 12 40/.6);animation:pop2 .35s var(--ease)}

@@ -5,10 +5,9 @@ const period=()=>{const{h,m}=nowParts(),x=h+m/60;return x>=5&&x<10?'morning':x>=
 const two=n=>String(n).padStart(2,'0');
 const shownPeriod=()=>UI.scene||period();
 
-/* ---------- weather: live forecast from the server, or none when it cannot be reached ---------- */
+/* ---------- weather: current conditions from the server, or none when it cannot be reached ---------- */
 const WX={sunny:'Sunny',partly:'Partly cloudy',cloudy:'Cloudy',rain:'Rain',storm:'Thunderstorm'};
-const wxDay=()=>S.weather?.days[UI.wxDay||0];
-const shownWx=()=>UI.wx||(UI.wxDay?wxDay()?.kind:S.weather?.now.kind)||'partly';
+const shownWx=()=>UI.wx||S.weather?.now.kind||'partly';
 const wxName=(c,night)=>c==='sunny'&&night?'Clear':WX[c];
 
 function wxIcon(c,night,s=56){
@@ -105,7 +104,7 @@ function hero(){
  const g=h>=4&&h<12?'Good morning':h>=12&&h<17?'Good afternoon':'Good evening';
  const open=myTasks().filter(t=>t.status!=='completed').length;
  const d=new Date(),f=o=>d.toLocaleDateString('en-GB',{timeZone:TZ,...o});
- const day=UI.wxDay||0,wd=wxDay(),w=shownWx();
+ const w=shownWx();
  const chips=(act,cur,list)=>list.map(([v,l])=>`<button class="${(cur||'')===v?'on':''}" data-act="${act}" data-id="${v}">${l}</button>`).join('');
  return`<section class="hero" data-key="hero">
  <div class="greet"><h1>${g}, ${esc(first(me()))}.</h1><p>${open?`You have ${open} open task${open>1?'s':''}. One step at a time.`:'Your list is clear. Enjoy the calm.'}</p></div>
@@ -115,13 +114,12 @@ function hero(){
    <div class="date"><b>${f({weekday:'long'})}</b><span>${f({day:'numeric',month:'long',year:'numeric'})}</span><span class="muted small">Depok, West Indonesia Time (WIB)</span></div>
   </div>
   ${W?`<div class="weather">
-   <div class="now" data-key="now-${day}-${w}-${night}">${wxIcon(w,night&&!day,68)}<div><b class="temp">${day?wd.hi:W.now.temp}°</b></div><div class="grow"><b>${wxName(w,night&&!day)}</b><br><span class="small muted">High ${wd.hi}°, low ${wd.lo}°<br>${wd.rain}% chance of rain</span></div></div>
-   <div class="days">${W.days.map((d,i)=>`<button class="${i===day&&!UI.wx?'on':''}" data-act="wxday" data-id="${i}" aria-label="${fmt(d.date)}: ${WX[d.kind]}"><span>${i?fmt(d.date).slice(0,3):'Today'}</span>${wxIcon(d.kind,false,30)}<b>${d.hi}°</b></button>`).join('')}</div>
-   <span class="small muted">${W.source==='google'?'Depok forecast. Source: Includes weather data from Google.':'Depok forecast by Open-Meteo'}</span>
+   <div class="now" data-key="now-${w}-${night}">${wxIcon(w,night,68)}<div><b class="temp">${W.now.temp}°</b></div><div class="grow"><b>${wxName(w,night)}</b></div></div>
+   <span class="small muted">${W.source==='google'?'Source: Includes weather data from Google.':'Weather by Open-Meteo'}</span>
   </div>`:''}
  </div>
  <div class="preview"><button class="pill" data-act="preview" aria-expanded="${!!UI.preview}">${ic('sliders-horizontal')} Preview sky</button>
- ${UI.preview?`<div class="pop" data-key="pop"><span class="small muted">Time of day</span><div class="chips">${chips('scene',UI.scene,[['','Now'],['morning','Morning'],['noon','Noon'],['dusk','Afternoon'],['night','Evening']])}</div><span class="small muted">Weather</span><div class="chips">${chips('wx',UI.wx,[['','Forecast'],['sunny','Sunny'],['partly','Partly'],['cloudy','Cloudy'],['rain','Rain'],['storm','Storm']])}</div></div>`:''}</div>
+ ${UI.preview?`<div class="pop" data-key="pop"><span class="small muted">Time of day</span><div class="chips">${chips('scene',UI.scene,[['','Now'],['morning','Morning'],['noon','Noon'],['dusk','Afternoon'],['night','Evening']])}</div><span class="small muted">Weather</span><div class="chips">${chips('wx',UI.wx,[['','Now'],['sunny','Sunny'],['partly','Partly'],['cloudy','Cloudy'],['rain','Rain'],['storm','Storm']])}</div></div>`:''}</div>
  </section>`;
 }
 function tick(){

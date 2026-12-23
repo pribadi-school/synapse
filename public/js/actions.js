@@ -65,7 +65,7 @@ const A={
  nav(id){UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
  dock(id){if(id==='home'){UI.sub=null;A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
- scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},wxday(id){UI.wxDay=+id;UI.wx=null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},plevel(id){UI.plevel=id},announce(){UI.modal={type:'announce'}},person(id){UI.modal={type:'person',id}},
+ scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},plevel(id){UI.plevel=id},announce(){UI.modal={type:'announce'}},person(id){UI.modal={type:'person',id}},
  widgets(){UI.modal={type:'widgets'}},wtoggle(id){const w=prefs().widgets;w[id]=w[id]===false;savePrefs()},
  fav(id){prefs().favs[id]=!prefs().favs[id];savePrefs()},
  async signout(){Music.stop();Reader.close();flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
@@ -243,9 +243,10 @@ async function boot(){
  const E_={cancelled:'Google was not connected','other-account':'Use the same Google account you sign in with','not-granted':'Google access was not granted. Tick the box on Google’s page and try again.',google:'Google sign-in did not finish. Try again.'};
  if(q.get('connected')&&SERVICES[q.get('connected')])toast(SERVICES[q.get('connected')][0]+' connected');
  if(q.get('error'))toast(E_[q.get('error')]||'Google was not connected. Try again.');
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadWeather()});
  let lastPeriod=period(),lastMin='',lastDay=today(),lastCols=columns();
  setInterval(()=>{tick();const n=nowParts(),min=two(n.h)+':'+two(n.m);
-  if(min!==lastMin){if(lastMin)remind(min);lastMin=min;if(today()!==lastDay){lastDay=today();refresh()}else if(!busy())render();if(n.m%30===0)loadWeather()}
+  if(min!==lastMin){if(lastMin)remind(min);lastMin=min;if(today()!==lastDay){lastDay=today();refresh()}else if(!busy())render();if(n.m%5===0)loadWeather()}
   if(period()!==lastPeriod){lastPeriod=period();render()}
   if(!document.hidden&&!busy()&&Date.now()-lastSync>9e4){lastSync=Date.now();refresh()}},1000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy()&&Date.now()-lastSync>3e4)refresh()});
