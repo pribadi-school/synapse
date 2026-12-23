@@ -78,8 +78,11 @@ header.top{padding-top:calc(10px + env(safe-area-inset-top))}
   html,body,#root{height:100vh}
   /* iOS softens a band just under the clock; keep the buttons clear of it */
   header.top{padding-top:calc(env(safe-area-inset-top) + 34px)}
-  /* the clock is drawn in white, so give it shade over a light book page */
-  .reader::before{content:"";position:absolute;top:0;left:0;right:0;height:env(safe-area-inset-top);background:rgb(0 0 0/.42);z-index:7;pointer-events:none}
+  /* reading controls sit below the band iOS softens and where it keeps taps for itself */
+  .reader header{padding-top:calc(env(safe-area-inset-top) + 30px)}
+  .reader .r-stage{inset:calc(env(safe-area-inset-top) + 84px) 0 calc(62px + env(safe-area-inset-bottom))}
+  .reader .r-toc,.reader .r-panel:not(#_){top:calc(env(safe-area-inset-top) + 88px);max-height:calc(100% - 114px - env(safe-area-inset-top))}
+  .reader .r-running{top:calc(env(safe-area-inset-top) + 30px)}
  }
 }
 
@@ -100,3 +103,7 @@ html:has(.splash:not(.bye) .intro>*) #sky,html:has(.splash:not(.bye) .intro>*) #
 .hero{min-height:0}
 /* phones and narrow windows: no scrollbar strip down the right side */
 @media(max-width:860px){.scroll{scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}}
+
+/* a book is open: nothing of the app shows through behind it */
+html:has(body>.reader) #sky,html:has(body>.reader) #root,html:has(body>.reader) #dock{visibility:hidden}
+@media(max-width:600px){.reader .r-panel:not(#_){top:auto}}

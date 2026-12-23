@@ -136,7 +136,9 @@ const Reader=(()=>{
  const leaveFull=()=>{if(fullEl())(document.exitFullscreen||document.webkitExitFullscreen).call(document)};
  /* Some browsers, Chrome on iPad among them, cannot fill the screen. The button then hides the reader's own bars. */
  const installed=()=>navigator.standalone||matchMedia('(display-mode:standalone)').matches;
-  const toggleFull=()=>{if(!canFull())return toast('This browser cannot go full screen. Tap Share, then Add to Home Screen, and open Synapse from that icon.');if(fullEl())return leaveFull();const go=root.requestFullscreen||root.webkitRequestFullscreen;Promise.resolve(go.call(root)).catch(()=>toast('Full screen is not available here'))};
+  /* iPhone has no full screen of its own, so the bars step aside and the page has the whole screen */
+  const immerse=()=>{bars(false);toast(installed()?'Tap the middle of the page to bring the buttons back':'Tap the middle for the buttons. For the whole screen, add Synapse to your Home Screen.')};
+  const toggleFull=()=>{if(!canFull())return immerse();if(fullEl())return leaveFull();const go=root.requestFullscreen||root.webkitRequestFullscreen;Promise.resolve(go.call(root)).catch(()=>toast('Full screen is not available here'))};
  function fullChanged(){const b=root?.querySelector('[data-r=full]');if(!b)return;const on=!!fullEl();b.innerHTML=ic(on?'arrows-in':'arrows-out');b.setAttribute('aria-label',on?'Leave full screen':'Full screen');b.title=b.getAttribute('aria-label')}
  ['fullscreenchange','webkitfullscreenchange'].forEach(e=>document.addEventListener(e,fullChanged));
  const prefsR=()=>{const p=prefs();if(!p.reader?.turn)p.reader={...DEFAULTS,...p.reader};return p.reader};
@@ -185,9 +187,12 @@ const Reader=(()=>{
   place();status();
  }
  const relayout=()=>{if(root&&!busy)layout(meta.pos)};
+ const paper=c=>{for(const e of [document.documentElement,document.body])e.style.background=c;document.querySelector('meta[name=theme-color]').content=c||'#1d2250'};
  function style(){
   const r=prefsR(),[bg,ink]=colours();
   root.style.setProperty('--rb',bg);root.style.setProperty('--rt',ink);
+  /* the phone colours the area under its clock from the page behind, so that becomes the paper too */
+  paper(bg);
   root.style.setProperty('--rfont',FONTS[r.font][1]);root.style.setProperty('--rsize',r.size+'px');
   root.style.setProperty('--rline',LINES[r.line]);root.style.setProperty('--rmargin',MARGINS[r.margin]);
   root.classList.toggle('justify',r.justify);
@@ -261,7 +266,7 @@ const Reader=(()=>{
  }
  const bars=show=>{root.classList.toggle('bare',!(show??root.classList.contains('bare')));if(root.classList.contains('bare'))closeSheets()};
  const closeSheets=()=>{q('.r-toc').hidden=true;q('.r-panel').hidden=true;marks?.hide()};
- function close(){if(!root)return;marks?.stop();marks=null;leaveFull();keep();root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';syncLayers();render()}
+ function close(){if(!root)return;marks?.stop();marks=null;leaveFull();keep();paper('');root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';syncLayers();render()}
  const onResize=()=>{clearTimeout(timer);timer=setTimeout(relayout,150)};
  dark.addEventListener?.('change',()=>root&&style());
  /* target: a passage someone shared in a room. Looking at it does not move your own saved place. */
@@ -275,7 +280,7 @@ const Reader=(()=>{
   root.innerHTML=`<div class="r-running"></div><div class="r-folio"></div>
   <div class="r-stage"><div class="r-sheet"><div class="r-view"><article class="r-page"></article></div></div></div>
   <button class="r-arrow prev" data-r="prev" aria-label="Previous page">${ic('caret-left')}</button><button class="r-arrow next" data-r="next" aria-label="Next page">${ic('caret-right')}</button>
-  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b><button class="ib" data-r="mark" aria-label="Bookmark this page">${ic('bookmark-simple')}</button>${!canFull()&&installed()?'':`<button class="ib" data-r="full" aria-label="Full screen" title="Full screen">${ic('arrows-out')}</button>`}<button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
+  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b><button class="ib" data-r="mark" aria-label="Bookmark this page">${ic('bookmark-simple')}</button><button class="ib" data-r="full" aria-label="Full screen" title="Full screen">${ic('arrows-out')}</button><button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
   <footer><input class="r-scrub" type="range" min="0" max="1000" aria-label="Place in the book"><div><span class="r-where" aria-live="polite"></span><span class="r-pct"></span></div></footer>
   <nav class="r-toc" aria-label="Contents" hidden><h3>Contents</h3>${book.titles.map((t,i)=>`<button data-ch="${i}">${esc(t)}</button>`).join('')}</nav>
   <div class="r-panel" hidden></div>`;
