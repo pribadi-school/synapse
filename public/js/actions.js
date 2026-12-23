@@ -222,7 +222,7 @@ document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=
   ptitle:()=>adminDo('PATCH','/people/'+id,{title:v}),plevelset:()=>adminDo('PATCH','/people/'+id,{level:v}).then(()=>toast('Level updated')).catch(x=>{el.value=el.dataset.v;throw x}),prole:()=>adminDo('PATCH','/people/'+id,{role:v}).then(()=>toast('Role updated')).catch(x=>{el.value=el.dataset.v;throw x})};
  if(C[k])run(C[k])});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.account)UI.account=false;else if(UI.sub||UI.preview){UI.sub=null;UI.preview=false}else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
-addEventListener('popstate',()=>{const v=location.hash.slice(1)||'overview';if(V[v]){A.nav(v);render()}});
+addEventListener('popstate',()=>{if(backLayer())return;const v=location.hash.slice(1)||'overview';if(V[v]){A.nav(v);render()}});
 addEventListener('pagehide',flushPrefs);
 
 /* ---------- keeping up to date ---------- */

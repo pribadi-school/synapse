@@ -118,8 +118,8 @@ function hero(){
    ${W.source==='google'?'<span class="small muted">Source: Includes weather data from Google.</span>':''}
   </div>`:''}
  </div>
- <div class="preview"><button class="pill" data-act="preview" aria-expanded="${!!UI.preview}">${ic('sliders-horizontal')} Preview sky</button>
- ${UI.preview?`<div class="pop" data-key="pop"><span class="small muted">Time of day</span><div class="chips">${chips('scene',UI.scene,[['','Now'],['morning','Morning'],['noon','Noon'],['dusk','Afternoon'],['night','Evening']])}</div><span class="small muted">Weather</span><div class="chips">${chips('wx',UI.wx,[['','Now'],['sunny','Sunny'],['partly','Partly'],['cloudy','Cloudy'],['rain','Rain'],['storm','Storm']])}</div></div>`:''}</div>
+ ${S.me.admin?`<div class="preview"><button class="pill" data-act="preview" aria-expanded="${!!UI.preview}">${ic('sliders-horizontal')} Preview sky</button>
+ ${UI.preview?`<div class="pop" data-key="pop"><span class="small muted">Time of day</span><div class="chips">${chips('scene',UI.scene,[['','Now'],['morning','Morning'],['noon','Noon'],['dusk','Afternoon'],['night','Evening']])}</div><span class="small muted">Weather</span><div class="chips">${chips('wx',UI.wx,[['','Now'],['sunny','Sunny'],['partly','Partly'],['cloudy','Cloudy'],['rain','Rain'],['storm','Storm']])}</div></div>`:''}</div>`:''}
  </section>`;
 }
 function tick(){

@@ -1,0 +1,52 @@
+/* Behaving like an installed app on a phone. */
+
+/* No page bounce and no pull-to-refresh; each scrolling area keeps its scroll to itself. */
+html,body{overscroll-behavior:none}
+.scroll,.r-view{overscroll-behavior:none}
+.modal,.drawer,.sheet,.posts{overscroll-behavior:contain}
+
+/* No blue flash on tap, and a long press on a control selects nothing. Ordinary text stays selectable. */
+html{-webkit-tap-highlight-color:transparent}
+button,[role=button],.btn,.gbtn,.app-tile,.dock,.side,.tabs,.check,summary,label.row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,[role=button],a,label,summary{touch-action:manipulation}
+.quote,.quote span{-webkit-user-select:text;user-select:text}
+
+/* Every control answers the finger at once. */
+button:not(:disabled):active,a.btn:active,.gbtn:active,label:active,[role=button]:active{opacity:.62;transition:opacity 0s}
+.dock>button:active i,.sheet-grid button:active span{transform:scale(.88)}
+
+/* Pinch zoom stays on, in the reader too. A page turn does not start while zoomed in. */
+.r-stage{touch-action:pan-y pinch-zoom}
+[data-zoomed] .r-stage{touch-action:auto}
+
+/* Phones zoom the page by themselves when a field's text is under 16px. */
+@media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px}}
+
+/* The bottom bar sits closer to the edge on iPhone, still clear of the home indicator. */
+@media(max-width:860px){
+ :root{--dock-b:max(10px,calc(env(safe-area-inset-bottom) - 14px))}
+ .dock{bottom:var(--dock-b)}
+ .sheet{bottom:calc(116px + var(--dock-b))}
+ .scroll{padding-bottom:calc(118px + var(--dock-b))}
+}
+
+/* While the keyboard is up (--kb is its height), everything stays above it. */
+[data-kb] .dock{display:none}
+[data-kb] .scroll{padding-bottom:calc(var(--kb) + 24px)}
+[data-kb] .modal{top:calc((100% - var(--kb))/2);max-height:calc(100% - var(--kb) - 16px)}
+[data-kb] .drawer{bottom:var(--kb)}
+[data-kb] .r-mark{bottom:calc(var(--kb) + 8px)}
+[data-kb] #toasts{bottom:calc(var(--kb) + 12px)}
+
+/* A drop-shadow filter over the moving bar flashes a dark square on phones when tapped. A plain box shadow on
+   the bar's background does the same job without redrawing everything, and leaves the notch clear. */
+@media(max-width:860px){
+ .dock{filter:none}
+ .dock-bg{box-shadow:0 8px 26px -6px rgb(10 12 45/.34),0 0 0 1px rgb(10 12 45/.05)}
+ .bubble-nav{box-shadow:0 6px 16px -6px rgb(10 12 45/.34)}
+ .dock>button,.dock>button:focus{outline:0;background:transparent}
+ .dock>button:focus-visible{outline:2px solid var(--strong);outline-offset:-4px;border-radius:14px}
+}
+
+/* Dark look: the accent colours are pale, so a cover's white title needs a deeper background. */
+[data-look=dark] .ebook .cover{background:linear-gradient(135deg,color-mix(in srgb,var(--primary) 45%,#14183a),color-mix(in srgb,var(--accent) 45%,#14183a))}

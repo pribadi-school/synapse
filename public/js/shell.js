@@ -54,9 +54,11 @@ function render(){
  theme();if(!V[UI.view]||(UI.view==='m_config'?!S.perms.configure:UI.view.startsWith('m_')?!canManage():UI.view.startsWith('a_')&&!S.me.admin)){UI.view='overview';UI.ws='personal'}
  const page=UI.view,changed=page!==lastPage;
  updateSky();patch($('#root'),shell());patch($('#dock'),dock());patch($('#layer'),drawer()+modal());
- if(changed){if(lastPage&&location.hash.slice(1)!==(page==='overview'?'':page))history.pushState(null,'',page==='overview'?'/':'#'+page);lastPage=page;$('#scroll').scrollTop=0;document.title=(NAV.concat(MNAV,ANAV).flatMap(g=>g[1]).find(x=>x[0]===page)?.[1]||'Synapse')+' | Pribadi Synapse'}
+ if(changed){if(lastPage&&location.hash.slice(1)!==(page==='overview'?'':page))history[history.state?.layer?'replaceState':'pushState'](null,'',page==='overview'?'/':'#'+page);
+  if(lastPage&&!still())$('#scroll .page')?.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE});lastPage=page;$('#scroll').scrollTop=0;document.title=(NAV.concat(MNAV,ANAV).flatMap(g=>g[1]).find(x=>x[0]===page)?.[1]||'Synapse')+' | Pribadi Synapse'}
  need();
  motion();
+ syncLayers();
  const chat=$('#ovchat');if(chat)chat.scrollTop=chat.scrollHeight;
  if(UI.pop){celebrate(UI.pop);UI.pop=null}
 }

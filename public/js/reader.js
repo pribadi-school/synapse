@@ -262,7 +262,7 @@ const Reader=(()=>{
  }
  const bars=show=>{root.classList.toggle('bare',!(show??root.classList.contains('bare')));if(root.classList.contains('bare'))closeSheets()};
  const closeSheets=()=>{q('.r-toc').hidden=true;q('.r-panel').hidden=true;marks?.hide()};
- function close(){if(!root)return;marks?.stop();marks=null;leaveFull();keep();root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';render()}
+ function close(){if(!root)return;marks?.stop();marks=null;leaveFull();keep();root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';syncLayers();render()}
  const onResize=()=>{clearTimeout(timer);timer=setTimeout(relayout,150)};
  dark.addEventListener?.('change',()=>root&&style());
  /* target: a passage someone shared in a room. Looking at it does not move your own saved place. */
@@ -288,6 +288,7 @@ const Reader=(()=>{
   root.addEventListener('pointercancel',()=>{down=null;if(!scrolling())place()});
   root.addEventListener('pointerup',e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y,was=down;down=null;
    if(was.open)return closeSheets();
+   if(window.visualViewport?.scale>1.05)return;
    if(String(getSelection())){if(!scrolling())place();return}
    if(!scrolling()&&Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy))return go(dx<0?1:-1);
    if(!scrolling()&&!busy)place();
@@ -339,7 +340,7 @@ const Reader=(()=>{
   const fwd=['ArrowRight','PageDown',' '],back=['ArrowLeft','PageUp'];
   if(scrolling()){fwd.push('ArrowDown');back.push('ArrowUp')}
   if(fwd.includes(e.key)){e.preventDefault();go(1)}if(back.includes(e.key)){e.preventDefault();go(-1)}});
- return{open,close};
+ return{open(...a){return open(...a).finally(syncLayers)},close,isOpen:()=>!!root,back(){if(!q('.r-panel').hidden||!q('.r-toc').hidden||marks?.open)return closeSheets();close()}};
 })();
 const readerActions={
  readbook(id){Reader.open(id)},
