@@ -42,7 +42,7 @@ const adminDo=async(m,p,b)=>{const j=await api(m,'/admin'+p,b);S.admin=j.admin;r
 
 /* data that is only fetched when a screen needs it */
 const LOAD={
- emails:()=>api('GET','/google/mail'),files:()=>api('GET','/google/drive?q='+encodeURIComponent(UI.drive)),gtasks:()=>api('GET','/google/tasks'),admin:()=>api('GET','/admin'),
+ emails:()=>api('GET','/google/mail'),files:()=>api('GET','/google/drive?q='+encodeURIComponent(UI.drive)),gtasks:()=>api('GET','/google/tasks'),admin:()=>api('GET','/admin'),whitelist:()=>api('GET','/whitelist'),
  gevents:()=>api('GET','/google/events?around='+UI.month+'-15').then(j=>{const seen=new Map((S.gevents||[]).map(e=>[e.id,e]));const a=addDays(UI.month+'-15',-40),b=addDays(UI.month+'-15',45);for(const[k,e]of seen)if(e.date>=a&&e.date<=b)seen.delete(k);j.gevents.forEach(e=>seen.set(e.id,e));return{gevents:[...seen.values()]}})};
 const loading={};
 async function fetchPart(k){
@@ -57,10 +57,11 @@ function need(){
  if(linked('drive')&&v==='drive')want('files');
  if(linked('tasks')&&v==='tasks')want('gtasks');
  if(S.me.admin&&v.startsWith('a_'))want('admin');
+ if(v==='whitelist'&&canWhitelist())want('whitelist');
 }
 
 const A={
- ...schoolActions,...readerActions,...moneyActions,...extraActions,
+ ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,
  nav(id){UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
  dock(id){if(id==='home'){UI.sub=null;A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
@@ -133,7 +134,7 @@ async function coverOf(file){
 /* forms: a returned promise keeps the form locked until the server has answered */
 const F={
  async announce(d){const j=await api('POST','/announcements',{text:d.text,level:d.level,teachers:!!d.teachers});UI.modal=null;toast(`Sent to ${j.sent} ${j.sent===1?'person':'people'}`)},
- ...schoolForms,...moneyForms,
+ ...schoolForms,...moneyForms,...whitelistForms,
  async med(d){const h=habits().find(x=>x.type==='med');await sync('PUT',`/habits/${h.id}/med`,{name:d.name,doses:[0,1,2,3].map(i=>d['t'+i]).filter(Boolean)});UI.modal=null;toast('Medication saved')},
  async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review};if(m.id)await sync('PUT','/tasks/'+m.id,b);else await sync('POST','/tasks',m.delegate?b:{...b,assignee:undefined});UI.modal=null;toast(m.id?'Changes saved':m.delegate?'Delegated to '+user(d.assignee).name:'Task created')},
  async event(d){const m=UI.modal,clash=events().some(e=>!e.allDay&&e.date===d.date&&e.start<d.end&&d.start<e.end);await sync('POST','/events',{...d,meet:!!d.meet,kind:m.kind||'meeting',task:m.taskId});UI.modal=null;toast(clash?'Added. It overlaps another event.':'Event added')},
@@ -189,6 +190,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
 document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k)return;
  if(k==='progress')task(el.dataset.id).progress=+el.value;
  if(k==='page')S.books.find(b=>b.id===el.dataset.id).page=+el.value;
+ if(k==='wsearch')UI.wsearch=el.value;
  if(k==='people')UI.people=el.value;
  if(k==='vol'){Music.volume(+el.value);return}
  if(k==='color'){const c=[...colors()];c[el.dataset.id]=el.value;prefs().custom=c;savePrefs()}

@@ -42,6 +42,8 @@ function loadConfig(env = process.env) {
       auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
       revoke: 'https://oauth2.googleapis.com/revoke', jwks: 'https://www.googleapis.com/oauth2/v3/certs', api: 'https://www.googleapis.com', gmail: 'https://gmail.googleapis.com', tasks: 'https://tasks.googleapis.com',
     },
+    // Only an Apps Script web app may be called for the whitelist sheet.
+    sheetUrl: /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/,
     weatherUrl: env.WEATHER_URL ?? 'https://api.open-meteo.com/v1/forecast',
     googleWeatherKey: env.GOOGLE_WEATHER_KEY || '',
     googleWeatherUrl: 'https://weather.googleapis.com/v1',
