@@ -134,7 +134,10 @@ const Reader=(()=>{
  const canFull=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
  const fullEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
  const leaveFull=()=>{if(fullEl())(document.exitFullscreen||document.webkitExitFullscreen).call(document)};
- const toggleFull=()=>{if(!canFull())return;if(fullEl())return leaveFull();const go=root.requestFullscreen||root.webkitRequestFullscreen;Promise.resolve(go.call(root)).catch(()=>toast('Full screen is not available here'))};
+ /* Some browsers, Chrome on iPad among them, cannot fill the screen. The button then hides the reader's own bars. */
+ const installed=()=>navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+ const focusPage=()=>{bars(false);if(!installed())toast('Bars hidden; tap the middle to bring them back. For full screen, use Share, then Add to Home Screen.')};
+ const toggleFull=()=>{if(!canFull())return focusPage();if(fullEl())return leaveFull();const go=root.requestFullscreen||root.webkitRequestFullscreen;Promise.resolve(go.call(root)).catch(()=>toast('Full screen is not available here'))};
  function fullChanged(){const b=root?.querySelector('[data-r=full]');if(!b)return;const on=!!fullEl();b.innerHTML=ic(on?'arrows-in':'arrows-out');b.setAttribute('aria-label',on?'Leave full screen':'Full screen');b.title=b.getAttribute('aria-label')}
  ['fullscreenchange','webkitfullscreenchange'].forEach(e=>document.addEventListener(e,fullChanged));
  const prefsR=()=>{const p=prefs();if(!p.reader?.turn)p.reader={...DEFAULTS,...p.reader};return p.reader};
@@ -271,7 +274,7 @@ const Reader=(()=>{
   root.innerHTML=`<div class="r-running"></div><div class="r-folio"></div>
   <div class="r-stage"><div class="r-sheet"><div class="r-view"><article class="r-page"></article></div></div></div>
   <button class="r-arrow prev" data-r="prev" aria-label="Previous page">${ic('caret-left')}</button><button class="r-arrow next" data-r="next" aria-label="Next page">${ic('caret-right')}</button>
-  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b><button class="ib" data-r="mark" aria-label="Bookmark this page">${ic('bookmark-simple')}</button>${canFull()?`<button class="ib" data-r="full" aria-label="Full screen" title="Full screen">${ic('arrows-out')}</button>`:''}<button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
+  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b><button class="ib" data-r="mark" aria-label="Bookmark this page">${ic('bookmark-simple')}</button><button class="ib" data-r="full" aria-label="Full screen" title="Full screen">${ic('arrows-out')}</button><button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
   <footer><input class="r-scrub" type="range" min="0" max="1000" aria-label="Place in the book"><div><span class="r-where" aria-live="polite"></span><span class="r-pct"></span></div></footer>
   <nav class="r-toc" aria-label="Contents" hidden><h3>Contents</h3>${book.titles.map((t,i)=>`<button data-ch="${i}">${esc(t)}</button>`).join('')}</nav>
   <div class="r-panel" hidden></div>`;
