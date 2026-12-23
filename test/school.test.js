@@ -72,7 +72,9 @@ test('an announcement reaches only the chosen school level', async () => {
   await boss('PATCH', '/api/admin/people/' + ids.smp, { level: 'smpsma' });
   assert.equal((await sd('POST', '/api/announcements', { text: 'x', level: 'all' })).status, 403);
   const r = await boss('POST', '/api/announcements', { text: 'Upacara besok', level: 'sd' });
-  assert.equal(r.body.sent, 1);
+  const mine = (await state(boss)).me.id;
+  const everyLevel = (await boss('GET', '/api/admin')).body.admin.people.filter(p => p.level === '' && p.status === 'active' && p.id !== mine).length;
+  assert.equal(r.body.sent, 1 + everyLevel);
   assert.ok((await state(sd)).notifs.some(n => n.text.includes('Upacara besok')));
   assert.ok(!(await state(smp)).notifs.some(n => n.text.includes('Upacara besok')));
 });

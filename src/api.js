@@ -259,8 +259,8 @@ module.exports = function api(config, pool, { sessions, google, weather }) {
   r.post('/announcements', async (req, res) => {
     if (!(await org(req)).leader) throw new ApiError(403, 'Only school leadership and administrators can send announcements');
     const text = str(req.body.text, 'Announcement', 300), level = pick(req.body.level, 'Level', ['all', 'sd', 'smpsma']), teachers = !!req.body.teachers;
-    const people = await db(`SELECT id FROM users WHERE status = 'active' AND id <> ?${level === 'all' ? '' : ' AND level = ?'}${teachers ? " AND role IN ('teacher', 'counselor')" : ''}`, [req.user.id, ...(level === 'all' ? [] : [level])]);
-    if (!people.length) throw new ApiError(400, 'Nobody matches. Set people\'s school level on the People page first.');
+    const people = await db(`SELECT id FROM users WHERE status = 'active' AND id <> ?${level === 'all' ? '' : " AND level IN ('', ?)"}${teachers ? " AND role IN ('teacher', 'counselor')" : ''}`, [req.user.id, ...(level === 'all' ? [] : [level])]);
+    if (!people.length) throw new ApiError(400, 'Nobody matches this level.');
     const to = { all: teachers ? 'all teachers' : 'everyone', sd: teachers ? 'SD teachers' : 'SD', smpsma: teachers ? 'SMP–SMA teachers' : 'SMP–SMA' }[level];
     const body = `Announcement for ${to} from ${req.user.name}: ${text}`.slice(0, 400);
     await db('INSERT INTO notifs (id, user_id, body) VALUES ?', [people.map(p => [newId(), p.id, body])]);
