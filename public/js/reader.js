@@ -111,6 +111,12 @@ const Reader=(()=>{
  const TURNS=[['flip','Flip','book-open'],['slide','Slide','arrows-left-right'],['scroll','Scroll','arrows-down-up'],['none','Instant','lightning']];
  const LINES={tight:1.45,normal:1.7,loose:2},MARGINS={narrow:'18px',normal:'44px',wide:'88px'};
  const dark=matchMedia('(prefers-color-scheme:dark)');
+ const canFull=()=>!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+ const fullEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+ const leaveFull=()=>{if(fullEl())(document.exitFullscreen||document.webkitExitFullscreen).call(document)};
+ const toggleFull=()=>{if(!canFull())return;if(fullEl())return leaveFull();const go=root.requestFullscreen||root.webkitRequestFullscreen;Promise.resolve(go.call(root)).catch(()=>toast('Full screen is not available here'))};
+ function fullChanged(){const b=root?.querySelector('[data-r=full]');if(!b)return;const on=!!fullEl();b.innerHTML=ic(on?'arrows-in':'arrows-out');b.setAttribute('aria-label',on?'Leave full screen':'Full screen');b.title=b.getAttribute('aria-label')}
+ ['fullscreenchange','webkitfullscreenchange'].forEach(e=>document.addEventListener(e,fullChanged));
  const prefsR=()=>{const p=prefs();if(!p.reader?.turn)p.reader={...DEFAULTS,...p.reader};return p.reader};
  const q=s=>root.querySelector(s);
  const calm=()=>prefs().motion==='off'||matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -232,7 +238,7 @@ const Reader=(()=>{
  }
  const bars=show=>{root.classList.toggle('bare',!(show??root.classList.contains('bare')));if(root.classList.contains('bare'))closeSheets()};
  const closeSheets=()=>{q('.r-toc').hidden=true;q('.r-panel').hidden=true};
- function close(){if(!root)return;keep();root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';render()}
+ function close(){if(!root)return;leaveFull();keep();root.remove();root=null;book=null;busy=false;removeEventListener('resize',onResize);document.body.style.overflow='';render()}
  const onResize=()=>{clearTimeout(timer);timer=setTimeout(relayout,150)};
  dark.addEventListener?.('change',()=>root&&style());
  async function open(id){
@@ -244,7 +250,7 @@ const Reader=(()=>{
   root.innerHTML=`<div class="r-running"></div><div class="r-folio"></div>
   <div class="r-stage"><div class="r-sheet"><div class="r-view"><article class="r-page"></article></div></div></div>
   <button class="r-arrow prev" data-r="prev" aria-label="Previous page">${ic('caret-left')}</button><button class="r-arrow next" data-r="next" aria-label="Next page">${ic('caret-right')}</button>
-  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b><button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
+  <header><button class="ib" data-r="close" aria-label="Close book">${ic('x')}</button><button class="ib" data-r="toc" aria-label="Contents">${ic('list')}</button><b class="grow">${esc(meta.title)}</b>${canFull()?`<button class="ib" data-r="full" aria-label="Full screen" title="Full screen">${ic('arrows-out')}</button>`:''}<button class="ib r-aa" data-r="look" aria-label="Themes and settings">Aa</button></header>
   <footer><input class="r-scrub" type="range" min="0" max="1000" aria-label="Place in the book"><div><span class="r-where" aria-live="polite"></span><span class="r-pct"></span></div></footer>
   <nav class="r-toc" aria-label="Contents" hidden><h3>Contents</h3>${book.titles.map((t,i)=>`<button data-ch="${i}">${esc(t)}</button>`).join('')}</nav>
   <div class="r-panel" hidden></div>`;
@@ -265,7 +271,7 @@ const Reader=(()=>{
    const c=e.target.closest('[data-ch]');if(c){e.preventDefault();q('.r-toc').hidden=true;return jump(+c.dataset.ch)}
    const s=e.target.closest('[data-set]');if(s)return change(s.dataset.set,s.dataset.v);
    const k=e.target.closest('[data-r]')?.dataset.r,r=prefsR();if(!k)return;
-   if(k==='close')return close();if(k==='prev')return go(-1);if(k==='next')return go(1);
+   if(k==='close')return close();if(k==='full')return toggleFull();if(k==='prev')return go(-1);if(k==='next')return go(1);
    if(k==='prevch')return jump(meta.chapter-1,0,-1);if(k==='nextch')return jump(meta.chapter+1,0,1);
    if(k==='toc'){const t=q('.r-toc'),show=t.hidden;closeSheets();t.hidden=!show;return}
    if(k==='look'){const p=q('.r-panel'),show=p.hidden;closeSheets();if(show){panel();p.hidden=false}return}
@@ -282,7 +288,8 @@ const Reader=(()=>{
   jump(meta.chapter,meta.pos,0);
  }
  document.addEventListener('keydown',e=>{if(!root||e.target.matches?.('input'))return;
-  if(e.key==='Escape'){if(!q('.r-panel').hidden||!q('.r-toc').hidden)return closeSheets();return close()}
+  if((e.key==='f'||e.key==='F')&&!e.metaKey&&!e.ctrlKey)return toggleFull();
+  if(e.key==='Escape'){if(fullEl())return;if(!q('.r-panel').hidden||!q('.r-toc').hidden)return closeSheets();return close()}
   if(e.target.matches?.('button')&&(e.key===' '||e.key==='Enter'))return;
   const fwd=['ArrowRight','PageDown',' '],back=['ArrowLeft','PageUp'];
   if(scrolling()){fwd.push('ArrowDown');back.push('ArrowUp')}
