@@ -142,3 +142,29 @@ html:has(body>.reader) #sky,html:has(body>.reader) #root,html:has(body>.reader) 
 }
 /* very narrow: two by two, so no filter is cut off */
 @media(max-width:380px){.page>.tabs{display:grid;grid-template-columns:1fr 1fr}}
+
+/* Smart Planner: a day view on phones, the week grid on anything wider */
+.p-phone{display:none}
+@media(max-width:600px){.p-phone{display:block}.p-wide{display:none}}
+.p-day{display:flex;flex-direction:column;gap:12px}
+.p-head{display:flex;align-items:center;gap:6px}
+.p-head b{text-align:center;font-size:15px}
+.p-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.p-strip button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border-radius:14px;min-height:58px}
+.p-strip small{font-size:10px;color:var(--muted);font-weight:600}
+.p-strip b{font-size:16px;font-variant-numeric:tabular-nums}
+.p-strip i{width:5px;height:5px;border-radius:9px}
+.p-strip i.has{background:var(--primary)}
+.p-strip .now b{color:var(--strong)}
+.p-strip .on{background:var(--primary);color:var(--on-primary)}
+.p-strip .on :is(small,b){color:var(--on-primary)}
+.p-strip .on i.has{background:var(--on-primary)}
+.p-list{display:flex;flex-direction:column;gap:8px}
+.p-ev,.p-free{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border-radius:14px;padding:11px 12px;min-height:54px}
+.p-ev{background:rgb(128 128 128/.12);border:1px solid var(--line)}
+.p-ev.focus{border-style:dashed}
+.p-free{border:1px dashed var(--line);color:var(--muted);font-size:13px}
+.p-day time{width:44px;flex:none;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
+.p-day time small{display:block;font-weight:400;color:var(--muted)}
+.p-what{flex:1;min-width:0;text-align:left;font-weight:600;overflow-wrap:anywhere;align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px}
+.p-add{display:flex;align-items:center;gap:4px;font-weight:600;color:var(--ink);flex:none}

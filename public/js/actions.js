@@ -85,7 +85,8 @@ const A={
  find(id){UI.drawer=null;UI.modal={type:'slots',id,slots:slots(task(id))}},
  async 'book-slot'(i){const m=UI.modal,s=m.slots[i],t=task(m.id);await sync('POST','/events',{title:'Focus: '+t.title,date:s.date,start:s.start,end:s.end,kind:'focus',task:t.id});UI.modal=null;toast('Focus time added to your calendar')},
  adjust(i){const s=UI.modal.slots[i],t=task(UI.modal.id);UI.modal={...s,type:'event',title:'Focus: '+t.title,taskId:t.id,kind:'focus'}},
- newevent(){UI.modal={type:'event',date:UI.view==='calendar'?UI.day:today()}},editevent(id){const e=events().find(x=>x.id===id);if(!e||e.allDay||e.kind==='lesson')return;UI.modal={type:'event',id,title:e.title,date:e.date,start:e.start,end:e.end,synced:!!e.google}},delevent(id){const e=events().find(x=>x.id===id);if(!e)return;confirmBox('Delete this event?',e.title+(e.google?'\nIt is also removed from your Google Calendar.':''),'Delete event',async()=>{if(e.kind==='google'){await api('DELETE','/google/events/'+encodeURIComponent(e.google));S.gevents=null;return}await sync('DELETE','/events/'+id);if(e.google)S.gevents=(S.gevents||[]).filter(g=>g.google!==e.google)})},
+ newevent(){UI.modal={type:'event',date:UI.view==='calendar'?UI.day:UI.view==='planner'&&matchMedia('(max-width:600px)').matches?UI.pday||today():today()}},
+ pday(id){UI.pday=id},slot(id){const [start,end]=id.split('|');UI.modal={type:'event',date:UI.pday||today(),start,end}},editevent(id){const e=events().find(x=>x.id===id);if(!e||e.allDay||e.kind==='lesson')return;UI.modal={type:'event',id,title:e.title,date:e.date,start:e.start,end:e.end,synced:!!e.google}},delevent(id){const e=events().find(x=>x.id===id);if(!e)return;confirmBox('Delete this event?',e.title+(e.google?'\nIt is also removed from your Google Calendar.':''),'Delete event',async()=>{if(e.kind==='google'){await api('DELETE','/google/events/'+encodeURIComponent(e.google));S.gevents=null;return}await sync('DELETE','/events/'+id);if(e.google)S.gevents=(S.gevents||[]).filter(g=>g.google!==e.google)})},
  day(id){UI.day=id},week(n){UI.week=+n?UI.week+ +n:0},
  month(n){if(+n){const d=new Date(UI.month+'-15T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+ +n);UI.month=d.toISOString().slice(0,7)}else{UI.month=today().slice(0,7);UI.day=today()}if(linked('calendar'))fetchPart("gevents")},
  readall(){return sync('POST','/notifs/read',{})},
@@ -266,5 +267,9 @@ async function boot(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy()&&Date.now()-lastSync>3e4)refresh()});
  addEventListener('resize',()=>{if(columns()!==lastCols){lastCols=columns();render()}});
  Push.start().catch(()=>{});
+ /* swipe across the day to move to the next or the previous one */
+ let sw=null;
+ document.addEventListener('touchstart',e=>{const p=e.touches[0];sw=e.touches.length===1&&e.target.closest('.p-day')?{x:p.clientX,y:p.clientY}:null},{passive:true});
+ document.addEventListener('touchend',e=>{if(!sw)return;const p=e.changedTouches[0],dx=p.clientX-sw.x,dy=p.clientY-sw.y;sw=null;if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy)){UI.pday=addDays(UI.pday||today(),dx<0?1:-1);render()}},{passive:true});
 }
 boot();

@@ -101,11 +101,30 @@ function week(){
  return`<div class="xscroll"><div class="week" style="grid-template-columns:44px repeat(${days.length},minmax(110px,1fr))"><span></span>${days.map(d=>`<div style="padding:4px 8px"><b class="small" style="${d===today()?'color:var(--strong)':''}">${fmt(d)}</b>${all.filter(e=>e.allDay&&e.date===d).map(e=>`<em class="allday">${esc(e.title)}</em>`).join('')}</div>`).join('')}<div class="small muted">${Array.from({length:to-from},(_,i)=>`<div style="height:${H}px">${two(from+i)}:00</div>`).join('')}</div>${days.map(d=>`<div class="col" data-date="${d}" style="height:${(to-from)*H}px">${lanes(timed.filter(e=>e.date===d)).map(({e,l,n})=>{const clash=n>1;const fixed=e.kind==='lesson',move=S.events.includes(e);return`<div ${fixed?'':`data-act="editevent" data-id="${e.id}" role="button" tabindex="0"`} class="ev ${e.kind==='focus'?'focus':''} ${fixed?'lesson':''} ${clash?'clash':''}" data-key="${e.id}" ${move?`data-drag="${e.id}"`:''} style="${fixed?`--c:${e.color};`:''}top:${(mins(e.start)-from*60)/60*H}px;height:${Math.max(24,(mins(e.end)-mins(e.start))/60*H-3)}px;left:calc(${l/n*100}% + 4px);right:calc(${(n-l-1)/n*100}% + 4px)" title="${esc(e.title)}, ${span(e)}${clash?'. Overlaps another event':''}">${e.start} ${esc(e.title)}</div>`}).join('')}</div>`).join('')}</div></div>`;
 }
 const weekNav=()=>`<div class="row" style="gap:4px"><button class="ib" data-act="week" data-id="-1" aria-label="Previous week">${ic('caret-left')}</button><button class="btn ghost" data-act="week" data-id="0">This week</button><button class="ib" data-act="week" data-id="1" aria-label="Next week">${ic('caret-right')}</button></div>`;
+/* phones get one day at a time: a week of dates on top, then the day as a list with its free time */
+const hhmm=n=>two(Math.floor(n/60))+':'+two(n%60);
+function dayView(){
+ const d=UI.pday||today(),ws=weekStart(d),all=events(),mine=all.filter(e=>e.date===d),timed=mine.filter(e=>!e.allDay).sort((a,b)=>mins(a.start)-mins(b.start)),t=nowParts();
+ const strip=[0,1,2,3,4,5,6].map(i=>addDays(ws,i)).map((x,i)=>{const n=all.filter(e=>e.date===x).length;return`<button class="${x===d?'on':''} ${x===today()?'now':''}" data-act="pday" data-id="${x}" aria-label="${fmt(x)}, ${n} event${n===1?'':'s'}" aria-pressed="${x===d}"><small>${'MTWTFSS'[i]}</small><b>${+x.slice(8)}</b><i class="${n?'has':''}"></i></button>`}).join('');
+ /* free time is offered within school hours, and never in the past */
+ let at=d===today()?Math.max(420,Math.ceil((t.h*60+t.m)/30)*30):420;
+ const rowsOut=mine.filter(e=>e.allDay).map(e=>`<div class="p-ev" data-key="${e.id}"><time>All day</time><span class="p-what">${esc(e.title)}</span></div>`);
+ const free=until=>{if(d>=today()&&until-at>=30)rowsOut.push(`<button class="p-free" data-key="free${at}" data-act="slot" data-id="${hhmm(at)}|${hhmm(Math.min(at+60,until))}"><time>${hhmm(at)}</time><span class="grow">Free until ${hhmm(until)}</span><span class="p-add">${ic('plus')} Add</span></button>`)};
+ for(const e of timed){
+  free(Math.min(mins(e.start),1020));
+  const fixed=e.kind==='lesson';
+  rowsOut.push(`<div class="p-ev ${e.kind==='focus'?'focus':''}" data-key="${e.id}"><time>${e.start}<small>${e.end}</small></time><${fixed?'span':`button data-act="editevent" data-id="${e.id}"`} class="p-what">${esc(e.title)}${fixed?'<span class="tag">Timetable</span>':''}</${fixed?'span':'button'}>${meetLink(e)}</div>`);
+  at=Math.max(at,mins(e.end));
+ }
+ free(1020);
+ const label=(d===today()?'Today, ':'')+fmt(d);
+ return`<div class="p-day"><div class="p-head"><button class="ib" data-act="pday" data-id="${addDays(d,-7)}" aria-label="Previous week">${ic('caret-left')}</button><b class="grow">${label}</b>${d===today()?'':`<button class="btn ghost" data-act="pday" data-id="${today()}">Today</button>`}<button class="ib" data-act="pday" data-id="${addDays(d,7)}" aria-label="Next week">${ic('caret-right')}</button></div><div class="p-strip">${strip}</div><div class="p-list" data-key="${d}">${rowsOut.join('')||empty('Nothing on this day.')}</div></div>`;
+}
 V.planner=()=>{
  const late=myTasks().filter(overdue);
  return head('Smart Planner','Block time for work before the deadline arrives.',`<button class="btn pri" data-act="newevent">${ic('plus')} New event</button>`)+
  (late.length?card('Unfinished work',`<div class="list">${late.map(t=>`<div><span class="grow">${esc(t.title)}</span><button class="btn" data-act="find" data-id="${t.id}">Reschedule</button></div>`).join('')}</div>`):'')+
- card(UI.week?'Week of '+fmt(addDays(weekStart(today()),7*UI.week)):'This week',week(),weekNav())+card('Plan a task',`<div class="list">${myTasks().filter(t=>t.status!=='completed').map(t=>`<div><span class="grow"><b>${esc(t.title)}</b><br><span class="small muted">${t.hours} h, due ${fmt(t.due)}${t.schedule?', planned '+when(t.schedule):''}</span></span><button class="btn" data-act="find" data-id="${t.id}">Find time to work</button></div>`).join('')||empty('Nothing to plan.')}</div>`);
+ `<section class="card p-phone">${dayView()}</section><div class="p-wide">${card(UI.week?'Week of '+fmt(addDays(weekStart(today()),7*UI.week)):'This week',week(),weekNav())}</div>`+card('Plan a task',`<div class="list">${myTasks().filter(t=>t.status!=='completed').map(t=>`<div><span class="grow"><b>${esc(t.title)}</b><br><span class="small muted">${t.hours} h, due ${fmt(t.due)}${t.schedule?', planned '+when(t.schedule):''}</span></span><button class="btn" data-act="find" data-id="${t.id}">Find time to work</button></div>`).join('')||empty('Nothing to plan.')}</div>`);
 };
 V.calendar=()=>{
  const m=UI.month,a=weekStart(m+'-01'),all=events(),last=new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).toISOString().slice(0,10),cells=Math.ceil(((Date.parse(last)-Date.parse(a))/864e5+1)/7)*7;
