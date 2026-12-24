@@ -99,8 +99,8 @@ html:has(.splash:not(.bye) .intro>*) #sky,html:has(.splash:not(.bye) .intro>*) #
 /* computers that always show scrollbars: no solid track, so the scenery reaches the right edge */
 .scroll{scrollbar-width:thin;scrollbar-color:rgb(150 150 185/.45) transparent}
 
-/* the cards follow straight after the weather, with no empty stretch of scenery between them */
-.hero{min-height:0}
+/* phones: the cards follow straight after the weather; larger screens keep the stretch of scenery between them */
+@media(max-width:860px){.hero{min-height:0}}
 /* phones and narrow windows: no scrollbar strip down the right side */
 @media(max-width:860px){.scroll{scrollbar-width:none}.scroll::-webkit-scrollbar{display:none}}
 
