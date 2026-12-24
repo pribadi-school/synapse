@@ -34,7 +34,7 @@ test('every Challenge question has four choices and only one right one', () => {
   const box = vm.createContext({ vault: () => ({ data: null }), addDays: d => d, today: () => '2026-12-24', V: {}, UI: {}, addEventListener() {}, Math, Set });
   vm.runInContext(fs.readFileSync(OUT, 'utf8') + fs.readFileSync('public/js/tahfiz.js', 'utf8'), box);
   const bad = vm.runInContext(`(()=>{quranText();const bad=[];for(const game of ['ayah','word'])for(let n=1;n<=114;n++){if(QS[n-1][2].length<4)continue;
-    for(let t=0;t<40;t++){UI.q={gs:n,game};qround();const r=UI.q.round,v=QS[n-1][2],plain=r.options.map(qplain);
+    for(let t=0;t<200;t++){UI.q={gs:n,game};qround();const r=UI.q.round,v=QS[n-1][2],plain=r.options.map(qplain);
       const right=game==='ayah'?v.filter((_,k)=>k&&qplain(v[k-1])===qplain(r.prompt)).map(qplain):v.map(qwords).filter(w=>qplain(w.slice(0,qwords(r.prompt).length).join(' '))===qplain(r.prompt)).map(w=>qplain(w[qwords(r.prompt).length]||''));
       if(new Set(plain).size!==4||plain.filter(x=>right.includes(x)).length!==1)bad.push(game+' '+n)}}return[...new Set(bad)]})()`, box);
   assert.deepEqual([...bad], []);

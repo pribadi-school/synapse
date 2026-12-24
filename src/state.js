@@ -57,7 +57,7 @@ const SLICES = {
       .map(p => ({ ...p, members: members.filter(m => m.project_id === p.id).map(m => m.user_id) }))
       .filter(p => o.canManage || ids.has(p.id) || p.members.includes(ctx.user.id));
   },
-  async notifs(ctx) { return (await rows(ctx.db, 'SELECT id, body AS text, task_id AS task, is_read, created_at AS at FROM notifs WHERE user_id = ? ORDER BY created_at DESC LIMIT 60', [ctx.user.id])).map(n => ({ ...n, read: !!n.is_read })); },
+  async notifs(ctx) { return (await rows(ctx.db, 'SELECT id, body AS text, task_id AS task, link, is_read, created_at AS at FROM notifs WHERE user_id = ? ORDER BY created_at DESC LIMIT 300', [ctx.user.id])).map(n => ({ ...n, at: Date.parse(n.at.replace(' ', 'T') + 'Z'), read: !!n.is_read, text: n.link === 'habits' ? open(ctx.config.key, 'notif', n.text) || 'Medication reminder' : n.text })); },
   async events(ctx) { return rows(ctx.db, 'SELECT id, title, day AS date, start_at AS start, end_at AS end, kind, google_id AS google, meet_url AS meet FROM events WHERE user_id = ? AND day >= ? ORDER BY day, start_at', [ctx.user.id, addDays(today(), -62)]); },
   async books(ctx) {
     const list = await rows(ctx.db, 'SELECT id, title, author, pages, page, cat, color, cover, notes, quote, link FROM books WHERE user_id = ? ORDER BY created_at', [ctx.user.id]);

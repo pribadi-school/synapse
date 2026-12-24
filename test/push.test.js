@@ -61,6 +61,11 @@ test('medication and meeting reminders go out once, at their time', async () => 
   await push.tick(at('20:02'));
   assert.equal(sent.length, 1);
   assert.equal(p.read(sent[0].body).body, 'Amoxicillin 500 mg at 20:00');
+  // the same alert stays in the Inbox, readable to its owner and sealed in the database
+  const kept = (await c('GET', '/api/state')).body.notifs;
+  assert.deepEqual(kept.map(n => [n.text, n.link]), [['Medication: Amoxicillin 500 mg at 20:00', 'habits']]);
+  const [[raw]] = await s.pool.query("SELECT body FROM notifs WHERE link = 'habits'");
+  assert.doesNotMatch(raw.body, /Amoxicillin/);
   await push.tick(at('07:52'));
   assert.equal(p.read(sent[1].body).title, 'Meeting soon');
   assert.equal(p.read(sent[1].body).body, 'Teachers’ meeting at 08:00');

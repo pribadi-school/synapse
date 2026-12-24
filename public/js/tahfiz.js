@@ -88,7 +88,8 @@ function qround(){
  }else{
   const[i,w]=long[Math.floor(Math.random()*long.length)];
   const k=1+Math.floor(Math.random()*(w.length-1)),answer=w[k],pre=qplain(w.slice(0,k).join(' '));
-  const taken=new Set(long.filter(x=>qplain(x[1].slice(0,k).join(' '))===pre&&x[1][k]).map(x=>qplain(x[1][k])));
+  /* every ayah counts here, short ones too: two words can already be another right continuation */
+  const taken=new Set(v.map(qwords).filter(x=>qplain(x.slice(0,k).join(' '))===pre&&x[k]).map(x=>qplain(x[k])));
   let pool=qunique(qshuffle(v.flatMap(qwords)),taken);
   if(pool.length<3)pool=[...pool,...qunique(qshuffle(near.flatMap(qwords)),taken)];
   u.round={id:base+i+1,next:base+i+1,prompt:w.slice(0,k).join(' '),answer,options:qshuffle([answer,...pool.slice(0,3)]),pick:null};

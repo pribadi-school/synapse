@@ -2,7 +2,7 @@
 /* Phone notifications over Web Push, with Node's own cryptography (RFC 8291 encryption, RFC 8292 sign-off).
    New rows in `notifs` are sent as they appear; medication, meeting and task reminders are found once a minute. */
 const crypto = require('node:crypto');
-const { rows, one } = require('./db');
+const { rows, one, newId } = require('./db');
 const { sha256, seal, open } = require('./crypto');
 const { today } = require('./dates');
 const { medList } = require('./state');
@@ -90,8 +90,16 @@ function createPush(config, pool) {
   // Send whatever has just been written. Calls that arrive meanwhile are picked up by the running pass.
   const flush = () => { if (busy) { again = true; return busy; } return busy = drain().catch(e => console.error('push:', e.message)).finally(() => { busy = null; }); };
 
-  const once = async (key, userId, message) => {
-    if ((await rows(pool, 'INSERT IGNORE INTO push_sent (k) VALUES (?)', [key])).affectedRows) await send(userId, message);
+  // Whatever reaches a phone is also kept in the Inbox. pushed = 1: it is sent here, not by flush().
+  const keep = (userId, message, link, taskId = null) => {
+    const text = `${message.title}: ${message.body}`.slice(0, link === 'habits' ? 200 : 400);
+    return rows(pool, 'INSERT INTO notifs (id, user_id, body, task_id, link, pushed) VALUES (?,?,?,?,?,1)',
+      [newId(), userId, link === 'habits' ? seal(config.key, 'notif', text) : text, taskId, link]);
+  };
+  const once = async (key, userId, message, link, taskId) => {
+    if (!(await rows(pool, 'INSERT IGNORE INTO push_sent (k) VALUES (?)', [key])).affectedRows) return;
+    await keep(userId, message, link, taskId);
+    await send(userId, message);
   };
   /* Reminders that depend on the time of day. A few minutes' grace covers a late or restarted server. */
   async function tick(at = new Date()) {
@@ -100,14 +108,14 @@ function createPush(config, pool) {
     for (const h of await rows(pool, `SELECT h.id, h.user_id, h.detail, l.taken FROM habits h LEFT JOIN habit_logs l ON l.habit_id = h.id AND l.day = ? WHERE h.slug = 'med' AND h.${has}`, [day])) {
       const slots = medList(open(config.key, 'med', h.detail)).flatMap(m => m.times.map(time => ({ ...m, time })));
       for (const [i, s] of slots.entries()) if (due(s.time) && h.taken?.[i] !== '1')
-        await once(`med:${h.id}:${day}:${i}:${s.time}`, h.user_id, { title: 'Medication', body: `${s.name}${s.dose ? ' ' + s.dose : ''} at ${s.time}`, url: '/#habits', tag: `med-${s.time}` });
+        await once(`med:${h.id}:${day}:${i}:${s.time}`, h.user_id, { title: 'Medication', body: `${s.name}${s.dose ? ' ' + s.dose : ''} at ${s.time}`, url: '/#habits', tag: `med-${s.time}` }, 'habits');
     }
     for (const e of await rows(pool, `SELECT id, user_id, title, start_at, kind FROM events WHERE day = ? AND ${has}`, [day])) {
       const left = minutes(e.start_at) - now;
-      if (left >= 0 && left <= 10) await once(`event:${e.id}:${day}:${e.start_at}`, e.user_id, { title: SOON[e.kind] || 'Starting soon', body: `${e.title} at ${e.start_at}`, url: '/#calendar', tag: 'event-' + e.id });
+      if (left >= 0 && left <= 10) await once(`event:${e.id}:${day}:${e.start_at}`, e.user_id, { title: SOON[e.kind] || 'Starting soon', body: `${e.title} at ${e.start_at}`, url: '/#calendar', tag: 'event-' + e.id }, 'calendar');
     }
     for (const t of await rows(pool, `SELECT id, assignee_id, title, reminder FROM tasks WHERE status <> 'completed' AND reminder LIKE ? AND assignee_id IN (SELECT user_id FROM push_subs)`, [day + ' %']))
-      if (due(String(t.reminder).slice(11, 16))) await once(`task:${t.id}:${t.reminder}`, t.assignee_id, { title: 'Reminder', body: t.title.replace(/^Reminder: /, ''), url: `/?task=${t.id}`, tag: 'task-' + t.id });
+      if (due(String(t.reminder).slice(11, 16))) await once(`task:${t.id}:${t.reminder}`, t.assignee_id, { title: 'Reminder', body: t.title.replace(/^Reminder: /, ''), url: `/?task=${t.id}`, tag: 'task-' + t.id }, 'tasks', t.id);
     await rows(pool, 'DELETE FROM push_sent WHERE at < NOW() - INTERVAL 3 DAY');
     await flush();
   }
@@ -124,7 +132,12 @@ function createPush(config, pool) {
       await rows(pool, 'DELETE FROM push_subs WHERE endpoint_hash = ? AND user_id = ?', [sha256(String(req.body?.endpoint || '')), req.user.id]);
       res.json({ ok: true });
     });
-    r.post('/push/test', async (req, res) => res.json({ sent: await send(req.user.id, { title: 'Test', body: 'Notifications are working on this device.', url: '/#notifications', tag: 'test' }) }));
+    r.post('/push/test', async (req, res) => {
+      const message = { title: 'Test', body: 'Notifications are working on this device.', url: '/#notifications', tag: 'test' };
+      const sent = await send(req.user.id, message);
+      if (sent) await keep(req.user.id, message, null);
+      res.json({ sent });
+    });
   }
   return { mount, flush, tick };
 }

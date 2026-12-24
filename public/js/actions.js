@@ -90,7 +90,7 @@ const A={
  day(id){UI.day=id},week(n){UI.week=+n?UI.week+ +n:0},
  month(n){if(+n){const d=new Date(UI.month+'-15T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+ +n);UI.month=d.toISOString().slice(0,7)}else{UI.month=today().slice(0,7);UI.day=today()}if(linked('calendar'))fetchPart("gevents")},
  readall(){return sync('POST','/notifs/read',{})},
- async notif(id){const n=S.notifs.find(x=>x.id===id);if(task(n.task))UI.drawer=n.task;if(!n.read)await sync('POST','/notifs/read',{id})},
+ async notif(id){const n=S.notifs.find(x=>x.id===id);if(task(n.task))UI.drawer=n.task;else if(n.link&&n.link!=='tasks')A.nav(n.link);if(!n.read)await sync('POST','/notifs/read',{id})},
  reload(k){S[k]=null;S.failed={}},
  async mail(id){UI.view='gmail';UI.mail=S.emails.find(m=>m.id===id);render();if(UI.mail.body!==undefined)return;const{message}=await api('GET','/google/mail/'+encodeURIComponent(id));Object.assign(S.emails.find(m=>m.id===id)||{},message);if(UI.mail?.id===id)UI.mail=S.emails.find(m=>m.id===id)||message},
  mailtask(){UI.modal={type:'task',title:UI.mail.subject.slice(0,200),desc:(UI.mail.body||'').slice(0,1500)}},
