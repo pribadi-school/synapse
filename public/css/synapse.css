@@ -76,3 +76,4 @@ select.caclass{width:auto}
 .caslot.booked{border:1px solid transparent;background:var(--soft);color:var(--strong)}
 .caslot.booked.quiz{background:transparent;border-color:var(--primary)}
 .caslot.past{border-style:solid;opacity:.45}
+.caslot.past.booked{opacity:.75}
