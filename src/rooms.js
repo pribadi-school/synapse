@@ -102,7 +102,8 @@ function mount(r, { pool }) {
   });
   r.delete('/rooms/:id', async (req, res) => {
     const room = await roomFor(req);
-    if (!room.moderates) throw new ApiError(403, 'Only the person who made the room can delete it');
+    // only the starter: administrators can tidy messages in public rooms, but not remove someone's room
+    if (!room.mine) throw new ApiError(403, 'Only the person who made the room can delete it');
     await db('DELETE FROM rooms WHERE id = ?', [room.id]);
     res.json(await list(req));
   });

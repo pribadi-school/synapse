@@ -32,6 +32,8 @@ test('a private room exists only for its members; a public one is open to staff'
   const post = (await other('POST', `/api/rooms/${open}/posts`, { body: 'Hi' })).body.room.posts[0];
   assert.equal((await friend('DELETE', `/api/rooms/${open}/posts/${post.id}`)).status, 404);
   assert.equal((await owner('DELETE', `/api/rooms/${open}/posts/${post.id}`)).status, 200);
+  // only the starter can delete a room, not even an administrator
+  for (const c of [friend, other, await app.as('head')]) assert.equal((await c('DELETE', '/api/rooms/' + open)).status, 403);
 });
 
 test('highlights and bookmarks belong to their owner alone', async () => {
