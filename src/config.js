@@ -46,6 +46,8 @@ function loadConfig(env = process.env) {
     sheetUrl: /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/,
     // Uploaded e-books. Outside public/, so they are only served to signed-in staff.
     booksDir: env.BOOKS_DIR || path.join(ROOT, 'storage', 'books'),
+    // The Common Assessment app, whose bookings teachers change here.
+    caUrl: (env.CA_URL || 'https://pribadidepok.sch.id/ca-schedule').replace(/\/+$/, ''),
     weatherUrl: env.WEATHER_URL ?? 'https://api.open-meteo.com/v1/forecast',
     googleWeatherKey: env.GOOGLE_WEATHER_KEY || '',
     googleWeatherUrl: 'https://weather.googleapis.com/v1',

@@ -66,3 +66,13 @@ body.signin{color:#14213d;--ink:#14213d;--muted:#4d566b;background:
 .gbtn:hover{box-shadow:0 6px 18px -8px rgb(20 20 60/.5)}.gbtn:active{transform:scale(.98)}.gbtn[hidden]{display:none}
 .notice{width:100%;background:color-mix(in srgb,var(--bad) 14%,var(--surface));color:var(--ink);border-radius:12px;padding:10px 14px;text-align:left}.notice[hidden]{display:none}
 @media(max-width:560px){.card.row.wrap>.grow{flex:1 1 calc(100% - 40px)}.card.row.wrap>.btn{flex:1}}
+/* CA Schedule: the week grid */
+select.caclass{width:auto}
+.cagrid{table-layout:fixed;min-width:640px}
+.cagrid th{padding:6px 4px;text-align:center;font-size:12px}
+.cagrid th:first-child{width:38px}
+.cagrid td{padding:3px;border:0;white-space:normal;vertical-align:top}
+.caslot{width:100%;min-height:58px;border-radius:12px;border:1px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:6px;font-size:12px;line-height:1.25;text-align:center;overflow-wrap:anywhere;color:var(--muted)}
+.caslot.booked{border:1px solid transparent;background:var(--soft);color:var(--strong)}
+.caslot.booked.quiz{background:transparent;border-color:var(--primary)}
+.caslot.past{border-style:solid;opacity:.45}
