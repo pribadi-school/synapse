@@ -282,3 +282,34 @@ div.f>.small{display:block;font-weight:400}
 .idq{font-size:20px;font-weight:700}
 @media(max-width:600px){.wgrow span{width:44px;height:44px}.gp button{font-size:11px}}
 .brtoggle input{width:18px!important;height:18px;min-height:0;flex:none!important;margin:0;padding:0}
+
+/* Brain Break spacing: one rhythm (16px between blocks, 10px between buttons), 44px touch targets */
+.brpage{display:flex;flex-direction:column;gap:16px}
+.brpage>*{margin:0}
+/* title, back and card share one column, so their edges line up on wide screens */
+.brpage.in{width:100%;max-width:580px;margin-inline:auto}
+.brback{align-self:flex-start;min-height:40px;padding:8px 14px;background:var(--glass)}
+.brpage.in .card{width:100%;max-width:580px;margin:0 auto;display:flex;flex-direction:column;gap:16px;padding:18px 16px}
+.brpage.in .card>.row:first-child{display:none}
+.brpage.in .card>p,.brpage.in .card>h3,.brpage.in .card>.su,.brpage.in .card>.wg,.brpage.in .card>.wgkeys,.brpage.in .card>.qform{margin:0}
+.brpage.in .card>.su,.brpage.in .card>.supad,.brpage.in .card>.wgkeys{width:100%;margin-inline:auto}
+.brpage .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:13px;background:var(--bg)}
+.brpage .tabs button{min-height:36px;padding:6px 4px}
+.brpage .btn{min-height:44px}
+.brpage.in .card>.btn{width:100%}
+.brpage .supad .btn{min-height:42px}
+.brpage .brbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin:0;align-items:stretch}
+.brpage .brbar>span{grid-column:1/-1;text-align:center}
+.brpage .brbar.between{display:flex;flex-direction:column;text-align:center}
+.brpage .brbar>label.f{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;margin:0}
+.brpage .brbar>label.f select{width:auto;min-width:140px;min-height:40px}
+.brpage .qform{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.brpage .qform label.f{margin:0}.brpage .qform select{width:100%;min-height:42px}
+.brpage .brstatus{margin:0}
+.brpage .brh{margin:4px 0 -4px}
+.brpage .brtoggle{margin:0;min-height:44px}
+@media(max-width:600px){
+ .brpage .brgrid{grid-template-columns:1fr;gap:10px}
+ .brpage .brtile{display:grid;grid-template-columns:44px 1fr;column-gap:12px;row-gap:2px;align-items:center;padding:14px 16px}
+ .brpage .brtile i{grid-row:span 2;font-size:30px;justify-self:center}
+}

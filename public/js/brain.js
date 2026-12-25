@@ -11,11 +11,12 @@ V.brain=()=>{
  Brain.load();
  const u=bui(),d=bd(),name=BR.flatMap(g=>g[1]).find(x=>x[0]===u.screen)?.[1];
  if(!d)return head('Brain Break','A short pause between lessons.')+card('Opening',Brain.failed?'<p class="muted">Check your connection.</p><button class="btn pri" data-act="brretry">Try again</button>':'<p class="muted">Loading your progress…</p>');
- if(u.screen==='hub')return head('Brain Break','A short pause between lessons.')+
+ if(u.screen==='hub')return`<div class="brpage">`+head('Brain Break','A short pause between lessons.')+
   `<p class="private">${ic('lock-simple',true)}<span><b>Your breaks are personal.</b> They never appear in management reports.</span></p>`+
   BR.map(([g,list])=>`<h2 class="brh">${g}</h2><div class="brgrid">${list.map(([id,l,i,sub])=>`<button class="card brtile" data-act="bropen" data-id="${id}">${ic(i,true)}<b>${l}</b><span class="small muted">${sub}</span></button>`).join('')}</div>`).join('')+
-  `<label class="brtoggle"><input type="checkbox" data-change="tb:brremind" ${d.remind?'checked':''}> Remind me after 10 minutes</label>`;
- return head(name,'Brain Break',`<button class="btn" data-act="brback">${ic('arrow-left')} All breaks</button>`)+BRX[u.screen]();
+  `<label class="brtoggle"><input type="checkbox" data-change="tb:brremind" ${d.remind?'checked':''}> Remind me after 10 minutes</label>`+`</div>`;
+ /* back sits above the title, and the card does not repeat the name */
+ return`<div class="brpage in"><button class="btn brback" data-act="brback">${ic('arrow-left')} All breaks</button><div class="head"><h1>${name}</h1></div>${BRX[u.screen]()}</div>`;
 };
 
 /* ---------- Sudoku ---------- */
