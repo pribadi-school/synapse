@@ -320,7 +320,7 @@ div.f>.small{display:block;font-weight:400}
 .profile{margin:0}.profile>div{padding:10px 0;border-bottom:1px solid var(--line)}.profile>div:last-child{border-bottom:0}
 .profile dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
 
-/* kritik & saran */
+/* feedback & suggestions */
 .sidefoot{flex:none;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .sidefoot button{display:flex;align-items:center;gap:11px;width:100%;padding:8px 10px;border-radius:10px;text-align:left;white-space:nowrap;font-weight:600;font-size:13px}
 .sidefoot button:hover{background:var(--bg)}.sidefoot button.on{background:var(--soft);color:var(--strong)}

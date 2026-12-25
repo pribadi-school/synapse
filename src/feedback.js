@@ -1,6 +1,7 @@
 'use strict';
-/* Kritik & Saran. Anyone signed in can send advice with one attachment, and rate the app once (the rating can
-   be changed at any time). A person sees only their own entries; administrators see everyone's. */
+/* Feedback & Suggestions. Anyone signed in can send advice with one attachment, and rate the app once (the rating can
+   be changed at any time). A person sees only their own entries; administrators see everyone's,
+   without the name where the sender asked to stay anonymous. */
 const express = require('express');
 const { rows, one, newId } = require('./db');
 const { ApiError, str, int, pick } = require('./check');
@@ -12,14 +13,14 @@ function mount(r, { pool }) {
   const db = (sql, args) => rows(pool, sql, args);
   const list = async req => {
     const admin = !!req.user.is_admin;
-    const entries = await db(`SELECT f.id, f.kind, f.body AS text, f.file_name AS file, f.created_at AS at, f.user_id, u.name FROM feedback f JOIN users u ON u.id = f.user_id ${admin ? '' : 'WHERE f.user_id = ?'} ORDER BY f.created_at DESC, f.id LIMIT 300`, admin ? [] : [req.user.id]);
+    const entries = await db(`SELECT f.id, f.kind, f.body AS text, f.file_name AS file, f.created_at AS at, f.anonymous, f.user_id, u.name FROM feedback f JOIN users u ON u.id = f.user_id ${admin ? '' : 'WHERE f.user_id = ?'} ORDER BY f.created_at DESC, f.id LIMIT 300`, admin ? [] : [req.user.id]);
     const mine = await one(pool, 'SELECT stars FROM app_ratings WHERE user_id = ?', [req.user.id]);
     const sum = admin ? await one(pool, 'SELECT COUNT(*) AS n, AVG(stars) AS average FROM app_ratings') : null;
     return {
       feedback: {
         stars: mine?.stars || 0,
         rating: sum ? { count: Number(sum.n), average: Number(sum.average || 0) } : null,
-        entries: entries.map(({ user_id, name, ...e }) => ({ ...e, mine: user_id === req.user.id, name: admin ? name : '' })),
+        entries: entries.map(({ user_id, name, ...e }) => ({ ...e, mine: user_id === req.user.id, anonymous: !!e.anonymous, name: !admin ? '' : e.anonymous ? 'Anonymous' : name })),
       },
     };
   };
@@ -35,10 +36,11 @@ function mount(r, { pool }) {
     const today = await one(pool, 'SELECT COUNT(*) AS n FROM feedback WHERE user_id = ? AND created_at > NOW() - INTERVAL 1 DAY', [req.user.id]);
     if (Number(today.n) >= MAX_PER_DAY) throw new ApiError(429, 'That is a lot for one day. Please send the rest tomorrow.');
     const id = newId();
-    await db('INSERT INTO feedback (id, user_id, kind, body) VALUES (?,?,?,?)', [id, req.user.id, kind, body]);
+    const anonymous = req.body.anonymous ? 1 : 0;
+    await db('INSERT INTO feedback (id, user_id, kind, body, anonymous) VALUES (?,?,?,?,?)', [id, req.user.id, kind, body, anonymous]);
     // Administrators hear about it in the bell, the Inbox and on their phones. The message itself stays off lock screens.
     const admins = await db("SELECT id FROM users WHERE is_admin = 1 AND status = 'active' AND id <> ?", [req.user.id]);
-    const note = `New Kritik & Saran from ${req.user.name}: ${LABELS[kind]}.`.slice(0, 400);
+    const note = `New Feedback & Suggestions from ${anonymous ? 'Anonymous' : req.user.name}: ${LABELS[kind]}.`.slice(0, 400);
     if (admins.length) await db("INSERT INTO notifs (id, user_id, body, link) VALUES ?", [admins.map(a => [newId(), a.id, note, 'feedback'])]);
     res.json({ id, ...await list(req) });
   });

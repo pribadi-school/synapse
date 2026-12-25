@@ -62,6 +62,9 @@ test('an uploaded book is readable by all staff and removable by its uploader or
   assert.equal((await upload(a, 'title=Bad', Buffer.alloc(300, 2))).status, 400);
   assert.ok((await b('GET', '/api/library')).body.books.some(x => x.id === id && x.title === 'Shared'));
   assert.equal((await b('GET', `/api/library/${id}/file`)).status, 200);
+  const seenBy = async c => (await c('GET', '/api/library')).body.books.find(x => x.id === id).by;
+  assert.equal(await seenBy(a) + await seenBy(b), '', 'only administrators see who added a book');
+  assert.ok(await seenBy(boss));
   assert.equal((await fetch(app.base + `/api/library/${id}/file`)).status, 401);
   assert.equal((await b('DELETE', '/api/library/' + id)).status, 403);
   assert.equal((await boss('DELETE', '/api/library/' + id)).status, 200);

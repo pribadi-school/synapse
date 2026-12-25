@@ -17,7 +17,7 @@ function mount(r, { pool, config, audit }) {
   const find = async req => await one(pool, 'SELECT * FROM library_books WHERE id = ?', [req.params.id]) || (() => { throw new ApiError(404, 'That book is no longer in the library'); })();
   const list = async req => ({
     books: (await db('SELECT b.id, b.title, b.author, b.chapters, b.cover, b.user_id, u.name FROM library_books b LEFT JOIN users u ON u.id = b.user_id ORDER BY b.created_at DESC, b.title'))
-      .map(b => ({ id: b.id, title: b.title, author: b.author, chapters: b.chapters, cover: b.cover || '', by: b.name || '', mine: b.user_id === req.user.id, removable: b.user_id === req.user.id || !!req.user.is_admin })),
+      .map(b => ({ id: b.id, title: b.title, author: b.author, chapters: b.chapters, cover: b.cover || '', by: req.user.is_admin ? b.name || '' : '', mine: b.user_id === req.user.id, removable: b.user_id === req.user.id || !!req.user.is_admin })),
   });
 
   r.get('/library', async (req, res) => res.json(await list(req)));

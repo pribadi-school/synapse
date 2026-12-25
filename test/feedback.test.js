@@ -27,6 +27,13 @@ test('everyone rates once, can change it, and only administrators see the others
   assert.equal(all.entries.length, 1);
   assert.ok(all.entries[0].name);
 
+  await staff('POST', '/api/feedback', { kind: 'problem', text: 'Quietly', anonymous: true });
+  const quiet = (await boss('GET', '/api/feedback')).body.feedback.entries.find(e => e.text === 'Quietly');
+  assert.equal(quiet.name, 'Anonymous');
+  assert.equal(quiet.user_id, undefined);
+  assert.ok((await told(boss)).some(n => n.text === 'New Feedback & Suggestions from Anonymous: Problem.'));
+  assert.equal((await staff('GET', '/api/feedback')).body.feedback.entries.length, 1);
+
   const upload = c => fetch(`${app.base}/api/feedback/${sent.body.id}/file?name=${encodeURIComponent('idea "1".html')}`, { method: 'POST', headers: { 'X-Synapse': '1', 'Content-Type': 'application/octet-stream', cookie: Object.entries(c.jar).map(([k, v]) => `${k}=${v}`).join('; ') }, body: '<script>1</script>' });
   assert.equal((await upload(staff)).status, 404);
   assert.equal((await upload(teacher)).status, 200);
