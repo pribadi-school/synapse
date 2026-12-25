@@ -91,11 +91,6 @@ button.caslot:active{transform:scale(.97)}
 .caslot.past{box-shadow:none;background:color-mix(in srgb,var(--line) 45%,transparent);border-color:transparent}
 .caslot.past.booked{background:var(--c);opacity:.72}
 .caslot.past.booked.quiz{background:color-mix(in srgb,var(--c) 16%,var(--surface));border-color:var(--c)}
-.cagrid.all th:first-child{width:62px}
-.cagrid.all tbody th{vertical-align:middle;padding:4px}
-.cagrid.all tbody th .cacls{min-width:50px;height:34px}
-.cagrid.all td{vertical-align:middle}
 /* every box is one size, so long words are cut short; pointing at a booking shows them in full */
 .caslot>*{flex:none}
 .caslot.booked>span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cagrid.all .caslot+.caslot{margin-top:6px}
