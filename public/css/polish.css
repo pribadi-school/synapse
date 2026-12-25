@@ -53,3 +53,8 @@ input[type=file]::file-selector-button{font:600 13px/1 inherit;font-family:inher
 }
 @keyframes sheet-up{from{transform:translateY(100%)}}
 @media(prefers-reduced-motion:reduce){.modal,.drawer{animation:none}}
+
+/* sits after the page, at the very end of every screen */
+.foot{margin:28px auto 0;padding:0 8px;text-align:center;font-size:11.5px;color:var(--sky-ink,var(--muted));text-shadow:var(--sky-glow,none);opacity:.8}
+.login .foot-in{font-size:11.5px}
+

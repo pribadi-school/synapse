@@ -40,7 +40,7 @@ function shell(){
  <div class="nav">${navFor().map(([g,items])=>`<p>${g}</p>${items.map(([id,l,i])=>`<button class="${UI.view===id?'on':''}" data-act="nav" data-id="${id}" title="${l}" data-key="${id}">${ic(i,UI.view===id)}<span class="lbl">${l}</span>${id==='inbox'&&newd?`<span class="n">${newd}</span>`:''}${id==='quran'&&qdue().length?`<span class="n">${qdue().length}</span>`:''}</button>`).join('')}`).join('')}</div>
  <div class="sidefoot"><button class="${UI.view==='feedback'?'on':''}" data-act="nav" data-id="feedback" title="Feedback &amp; Suggestions">${ic('chat-circle-dots',UI.view==='feedback')}<span class="lbl">Feedback &amp; Suggestions</span></button></div></nav>
  <div class="main">${narrow.matches?'':head}
- <main class="scroll" id="scroll">${narrow.matches?head:''}<div class="page" data-key="${UI.view}">${(V[UI.view]||V.overview)()}</div></main></div></div>`;
+ <main class="scroll" id="scroll">${narrow.matches?head:''}<div class="page" data-key="${UI.view}">${(V[UI.view]||V.overview)()}</div><footer class="foot" data-key="foot">© 2026 Synapse by Pribadi School. All rights reserved.</footer></main></div></div>`;
 }
 
 /* ---------- DOM patching keeps transitions alive ---------- */
