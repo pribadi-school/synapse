@@ -58,9 +58,17 @@ input[type=file]::file-selector-button{font:600 13px/1 inherit;font-family:inher
 .appfoot{margin:28px auto 0;padding:0 8px;text-align:center;font-size:11.5px;color:var(--sky-ink,var(--muted));text-shadow:var(--sky-glow,none);opacity:.8}
 .login .foot-in{font-size:11.5px}
 
-/* why synapse */
-.page[data-key="why"]>*{width:100%;max-width:640px;margin-inline:auto}
-.card.why{display:flex;gap:14px;align-items:flex-start}
-.card.why>i{font-size:22px;width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:var(--soft);color:var(--strong)}
-.card.why>div{display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-width:0}
-
+/* why synapse: fills the screen, in larger type; 1, 2 or 3 across, the last card closing the page */
+.page[data-key="why"]{display:grid;grid-template-columns:1fr;gap:18px;width:100%;max-width:1400px}
+.page[data-key="why"]>.head,.page[data-key="why"]>.card:last-child{grid-column:1/-1}
+.page[data-key="why"]>.head h1{font-size:clamp(32px,3.4vw,46px)}
+.page[data-key="why"]>.head p{font-size:clamp(15px,1.3vw,18px);max-width:60ch}
+@media(min-width:700px){.page[data-key="why"]{grid-template-columns:repeat(2,1fr)}}
+@media(min-width:1180px){.page[data-key="why"]{grid-template-columns:repeat(3,1fr)}}
+.card.why{display:flex;gap:16px;align-items:flex-start;padding:24px}
+.card.why>i{font-size:26px;width:52px;height:52px;flex:none;display:grid;place-items:center;border-radius:16px;background:var(--soft);color:var(--strong)}
+.card.why>div{display:flex;flex-direction:column;gap:10px;align-items:flex-start;min-width:0;height:100%}
+.card.why h2{font-size:21px}
+.card.why p{font-size:16px;line-height:1.6;max-width:62ch}
+.card.why .btn{margin-top:auto;font-size:14px;min-height:42px}
+@media(max-width:420px){.card.why{flex-direction:column;padding:20px}}
