@@ -180,3 +180,11 @@ input[type=checkbox]:checked::after{content:"";width:5px;height:10px;border:soli
 
 /* no pinch to zoom anywhere */
 html{touch-action:pan-x pan-y}
+
+/* solid colour theme: one flat colour, no scenery */
+html[data-solid],html[data-solid] body{background:var(--solid)}
+html[data-solid] #sky{display:none}
+html[data-solid][data-look="light"]{--sky-ink:#1d1c30;--sky-glow:none}
+html[data-solid][data-look="dark"]{--sky-glow:none}
+html[data-solid] .card{border:1px solid var(--line)}
+.sw.solid span i{border:1px solid var(--line);border-radius:7px}

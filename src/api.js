@@ -314,7 +314,7 @@ module.exports = function api(config, pool, { sessions, google, weather, push })
   });
   r.put('/prefs', async (req, res) => {
     const b = req.body, hex = v => /^#[0-9a-f]{6}$/i.test(v), bools = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).slice(0, 40).filter(([k, v]) => /^[\w-]{1,32}$/.test(k) && typeof v === 'boolean'));
-    const clean = { palette: str(b.palette || 'Landscape', 'Palette', 30), mode: pick(b.mode || 'auto', 'Mode', ['auto', 'light', 'dark']), motion: pick(b.motion || 'full', 'Motion', ['full', 'calm', 'off']), scene: pick(b.scene || 'mountain', 'Scene', ['mountain', 'garden', 'city']), mini: !!b.mini, alerts: !!b.alerts, custom: Array.isArray(b.custom) && b.custom.length === 4 && b.custom.every(hex) ? b.custom : null, widgets: bools(b.widgets), favs: bools(b.favs), volume: b.volume === undefined ? 50 : int(b.volume, 'Volume', 0, 100), reader: readerPrefs(b.reader || {}) };
+    const clean = { palette: str(b.palette || 'Landscape', 'Palette', 30), mode: pick(b.mode || 'auto', 'Mode', ['auto', 'light', 'dark']), motion: pick(b.motion || 'full', 'Motion', ['full', 'calm', 'off']), scene: pick(b.scene || 'mountain', 'Scene', ['mountain', 'garden', 'city']), mini: !!b.mini, alerts: !!b.alerts, solid: hex(b.solid) ? b.solid : null, custom: Array.isArray(b.custom) && b.custom.length === 4 && b.custom.every(hex) ? b.custom : null, widgets: bools(b.widgets), favs: bools(b.favs), volume: b.volume === undefined ? 50 : int(b.volume, 'Volume', 0, 100), reader: readerPrefs(b.reader || {}) };
     await db('REPLACE INTO prefs (user_id, data) VALUES (?, ?)', [req.user.id, JSON.stringify(clean)]); res.json({});
   });
   // Quick Capture saves its reviewed items together: all of them or none.

@@ -13,6 +13,8 @@ const PALETTES={
  'Ocean Breeze':['#1f7591','#a3d5e0','#2fa7a0','#e8f2f5','#121f27'],
  'Warm Sand':['#8a6234','#e4cfa8','#bf8a3e','#f3eee4','#211c16'],
  'Midnight Bloom':['#7a4fa8','#c6a9e4','#d46a9f','#eeeaf4','#171226']};
+/* plain backgrounds instead of the scenery */
+const SOLIDS={White:'#ffffff','Soft grey':'#f2f2f7',Cream:'#f6f0e3',Sky:'#e4effb',Sage:'#e6efe4',Blush:'#f8e8ec',Navy:'#16213e',Forest:'#14261d',Plum:'#261733',Charcoal:'#1c1c1e',Black:'#000000'};
 const ROLES={leader:'Management',teacher:'Teacher',staff:'Staff',itmarketing:'IT & Marketing',administration:'Administration',counselor:'Guidance counselor',divhead:'Division head'};
 
 let S={};
@@ -45,7 +47,7 @@ const ago=ms=>{const d=ymd(new Date(ms));return d===today()?new Date(ms).toLocal
 const pct=(a,b)=>Math.min(100,Math.round(a/(b||1)*100));
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3);
 const prefs=()=>S.prefs;
-const PREFS={palette:'Landscape',mode:'auto',motion:'full',scene:'mountain',mini:false,alerts:false,custom:null,widgets:{},favs:{}};
+const PREFS={palette:'Landscape',mode:'auto',motion:'full',scene:'mountain',mini:false,alerts:false,custom:null,solid:null,widgets:{},favs:{}};
 let prefTimer=0;
 const flushPrefs=()=>{if(prefTimer){clearTimeout(prefTimer);prefTimer=0;api('PUT','/prefs',S.prefs,{keepalive:true}).catch(e=>toast(e.message))}};
 const savePrefs=()=>{clearTimeout(prefTimer);prefTimer=setTimeout(flushPrefs,500)};

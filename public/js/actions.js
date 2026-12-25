@@ -115,6 +115,7 @@ const A={
  delres(id){return sync('DELETE','/resources/'+id)},
  ask(q){UI.chat.push(['me',q],['',answer(q)])},
  palette(id){themed();Object.assign(prefs(),{palette:id,custom:null});savePrefs()},
+ solid(id){themed();prefs().solid=id||null;savePrefs()},
  mode(id){themed();prefs().mode=id;savePrefs()},motion(id){prefs().motion=id;savePrefs()},art(id){prefs().scene=id;savePrefs();toast('Dashboard illustration updated')},
  yes(){const f=UI.modal.fn;UI.modal=null;return f()},
  unit(id){UI.unit=id;if(UI.view==='m_org'&&S.perms.configure)A.nav('m_config')},
@@ -206,7 +207,8 @@ document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k
  if(k==='wsearch')UI.wsearch=el.value;
  if(k==='people')UI.people=el.value;
  if(k==='vol'){Music.volume(+el.value);return}
- if(k==='color'){const c=[...colors()];c[el.dataset.id]=el.value;prefs().custom=c;savePrefs()}
+ if(k==='color'&&el.dataset.id==='solid'){prefs().solid=el.value;savePrefs()}
+ else if(k==='color'){const c=[...colors()];c[el.dataset.id]=el.value;prefs().custom=c;savePrefs()}
  render()});
 document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=el.dataset.id,v=el.value;
  if(k?.startsWith('tb:')){brainDo(k.slice(3),el);return render()}

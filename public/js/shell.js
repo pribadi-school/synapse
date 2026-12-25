@@ -5,13 +5,16 @@ const MNAV=[['Management',[['m_overview','Management Overview','squares-four'],[
 const ANAV=[['Administration',[['a_people','People','user-gear'],['a_apps','Apps & Sign-in','key']]]];
 const navFor=()=>{const mg=UI.ws==='management';return[...(mg?MNAV.map(([g,i])=>[g,i.filter(x=>x[0]!=='m_config'||S.perms.configure)]):NAV.map(([g,i])=>[g,i.filter(x=>x[0]!=='whitelist'||canWhitelist())])),...(S.me.admin?[[ANAV[0][0],ANAV[0][1].filter(x=>!(mg&&x[0]==='m_config'))]]:[])]};
 const LAND={morning:[['#4d57bb','#b9bdf0','#e08a74','#ffffff'],['#b3b9ff','#565c9c','#ffb39c','#1c1f45']],noon:[['#1f5f9f','#a9d0ee','#3f8a55','#ffffff'],['#93c9f8','#3d6a92','#8fd6a0','#112640']],dusk:[['#9c3f62','#f0bfae','#d9774f','#fff6f0'],['#ffb091','#8a5f86','#ffd08a','#2a1d42']],night:[['#4448a8','#bcc0f0','#4a7fd0','#ffffff'],['#adb4ff','#4e549a','#8cc0ff','#141838']]};
-const tone=()=>{const m=prefs().mode;return m==='auto'?(['night','dusk'].includes(shownPeriod())?'dark':'light'):m};
+/* on a solid colour, light or dark follows the colour itself, so text always stays readable */
+const tone=()=>{const p=prefs();if(p.solid)return lum(p.solid)<.18?'dark':'light';const m=p.mode;return m==='auto'?(['night','dusk'].includes(shownPeriod())?'dark':'light'):m};
 function colors(){const p=prefs();if(p.custom)return p.custom;const d=tone()==='dark';if(p.palette==='Landscape')return LAND[shownPeriod()][d?1:0];const x=PALETTES[p.palette];return[x[0],x[1],x[2],d?x[4]:x[3]]}
 const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
 function theme(){
  const p=prefs(),r=document.documentElement,[a,b,c,bg]=colors(),look=tone(),dark=look==='dark';
  r.dataset.look=look;r.dataset.motion=p.motion;try{localStorage.setItem('calm',p.motion==='off'?'1':'')}catch{}
- r.dataset.sky=['night','dusk'].includes(shownPeriod())?'dark':'light';
+ r.dataset.sky=p.solid?look:['night','dusk'].includes(shownPeriod())?'dark':'light';
+ r.toggleAttribute('data-solid',!!p.solid);r.style.setProperty('--solid',p.solid||'');
+ const bar=document.querySelector('meta[name=theme-color]');if(bar&&!document.querySelector('body>.reader'))bar.content=p.solid||'#1d2250';
  /* a custom tint is pushed light or dark so text on the glass stays readable */
  const tint=p.custom?(dark?`color-mix(in srgb,${bg} 16%,#141630)`:lum(bg)<.6?`color-mix(in srgb,${bg} 16%,#fff)`:bg):bg;
  const primary=p.custom&&dark&&lum(a)<.2?`color-mix(in srgb,${a} 55%,#fff)`:a;
