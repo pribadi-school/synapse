@@ -1,10 +1,4 @@
-/* The sign-in page: the living landscape, one Google button, and clear reasons when an account is refused. */
-S.prefs={...PREFS};S.weather=null;
-const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-const dark=['night','dusk'].includes(period());
-document.documentElement.dataset.look=document.documentElement.dataset.sky=dark?'dark':'light';
-if(dark){document.documentElement.style.setProperty('--tint','#141838');document.documentElement.style.setProperty('--primary','#adb4ff');document.documentElement.style.setProperty('--on-primary','#1d1c30')}
-updateSky();
+/* The sign-in page: the logo on white, one Google button, and clear reasons when an account is refused. */
 const q=new URLSearchParams(location.search),next=q.get('next');
 fetch('/auth/options').then(r=>r.json()).then(o=>{
  const REASON={domain:`Use your school account, the one ending in @${o.domain}.`,student:'Synapse is for teachers and staff. Student accounts cannot sign in here.',suspended:'This account is suspended. Ask the Synapse administrator for help.',mismatch:'This address belongs to a different Google account. Ask the Synapse administrator for help.',expired:'The sign-in page was open too long. Please try again.',cancelled:'Google sign-in was cancelled.',google:'Google sign-in did not finish. Please try again.',setup:'Google sign-in is not set up yet.'};
