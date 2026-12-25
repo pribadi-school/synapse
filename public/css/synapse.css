@@ -36,18 +36,32 @@ input[type=checkbox]{width:17px;height:17px;min-width:17px!important;accent-colo
 @media(max-width:860px){.who .lbl{display:none}button.who{padding:4px 5px}.app-row{grid-template-columns:repeat(4,1fr)}.top .capbtn{margin-right:auto}}
 
 /* sign-in page */
-/* sign-in: the logo lockup on white, in the logo's own type and colours, whatever the time or theme */
-body.signin{background:#fff;color:#14213d;--ink:#14213d;--muted:#4d566b}
-html:has(body.signin){background:#fff}
-.login{height:100%;display:grid;place-items:center;padding:24px;overflow-y:auto}
-.login section{width:min(360px,100%);display:flex;flex-direction:column;gap:22px;text-align:center;align-items:center}
-.login .mark{width:96px;height:140px}
-.login h1{font:200 clamp(30px,9vw,40px)/1.2 "Plus Jakarta Sans",system-ui,sans-serif;color:#14213d;white-space:nowrap}
+/* sign-in: the logo lockup on layered pearl, in the logo's own type and colours, whatever the time or theme */
+html:has(body.signin){background:#e9e1d3}
+body.signin{color:#14213d;--ink:#14213d;--muted:#4d566b;background:
+ radial-gradient(70vmax 55vmax at 88% -8%,rgb(211 34 44/.14),transparent 62%),
+ radial-gradient(65vmax 55vmax at -5% 105%,rgb(176 141 87/.30),transparent 62%),
+ radial-gradient(60vmax 45vmax at 0% 0%,rgb(20 33 61/.07),transparent 65%),
+ linear-gradient(165deg,#f4f0e8 0%,#ede7dc 45%,#e2d8c6 100%)}
+/* one large, faint S behind everything */
+.echo{position:fixed;right:-14vmax;bottom:-18vmax;height:108vmax;fill:#9c0f1c;opacity:.045;pointer-events:none;transform:rotate(-8deg)}
+.login{position:relative;z-index:1;height:100%;display:grid;place-items:center;padding:24px;overflow-y:auto}
+.login section{position:relative;width:min(400px,100%);display:flex;flex-direction:column;gap:22px;text-align:center;align-items:center;padding:38px 30px 30px;border-radius:30px;
+ background:linear-gradient(160deg,rgb(253 251 246/.95),rgb(246 241 232/.86));border:1px solid rgb(255 253 248/.9);
+ box-shadow:0 1px 2px rgb(60 40 20/.06),0 12px 24px -8px rgb(60 40 20/.14),0 40px 80px -24px rgb(90 20 30/.28);animation:signin-rise .6s var(--ease) both}
+.login .tile{width:128px;height:128px;border-radius:30px;display:grid;place-items:center;background:linear-gradient(145deg,#fffdf9,#e9e2d4);
+ box-shadow:0 24px 44px -12px rgb(60 40 20/.32),0 6px 12px -4px rgb(60 40 20/.16),inset 0 1px 0 #fff,inset 0 0 0 1px rgb(127 127 127/.12)}
+.login .glyph{width:66px;height:96px;filter:drop-shadow(0 6px 6px rgb(110 7 18/.28))}
+.login h1{font:200 clamp(29px,8.4vw,36px)/1.2 "Plus Jakarta Sans",system-ui,sans-serif;color:#14213d;white-space:nowrap}
 .login h1 b{font-weight:600}
-.login .tagline{margin-top:6px;font:300 clamp(15px,4.6vw,18px)/1.4 "Plus Jakarta Sans",system-ui,sans-serif;color:#8e1b26}
-.login .gbtn{margin-top:14px;width:100%;border:1px solid #d8d5ce}
+.login .rule{display:block;width:56px;height:1px;margin:12px auto;background:#b08d57}
+.login .tagline{font:300 clamp(15px,4.4vw,17px)/1.4 "Plus Jakarta Sans",system-ui,sans-serif;color:#8e1b26}
+.login .gbtn{margin-top:8px;width:100%;border:1px solid #ddd8cd;box-shadow:0 1px 2px rgb(60 40 20/.08),0 10px 20px -10px rgb(60 40 20/.35)}
+.login .gbtn:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgb(60 40 20/.08),0 16px 28px -12px rgb(90 20 30/.4)}
 .login .list{width:100%;text-align:left}
 .login .list:empty{display:none}
+@keyframes signin-rise{from{opacity:0;transform:translateY(14px)}}
+@media(prefers-reduced-motion:reduce){.login section{animation:none}}
 .gbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:12px;padding:12px 16px;font-weight:600;font-size:15px;transition:transform .2s var(--ease),box-shadow .2s}
 .gbtn:hover{box-shadow:0 6px 18px -8px rgb(20 20 60/.5)}.gbtn:active{transform:scale(.98)}.gbtn[hidden]{display:none}
 .notice{width:100%;background:color-mix(in srgb,var(--bad) 14%,var(--surface));color:var(--ink);border-radius:12px;padding:10px 14px;text-align:left}.notice[hidden]{display:none}
