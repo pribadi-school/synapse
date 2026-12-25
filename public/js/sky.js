@@ -3,11 +3,11 @@
 const nowParts=()=>{const p=new Intl.DateTimeFormat('en-GB',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date()).split(':').map(Number);return{h:p[0],m:p[1],s:p[2]}};
 const period=()=>{const{h,m}=nowParts(),x=h+m/60;return x>=5&&x<10?'morning':x>=10&&x<16?'noon':x>=16&&x<18.5?'dusk':'night'};
 const two=n=>String(n).padStart(2,'0');
-const shownPeriod=()=>UI.scene||period();
+const shownPeriod=()=>period();
 
 /* ---------- weather: current conditions from the server, or none when it cannot be reached ---------- */
 const WX={sunny:'Sunny',partly:'Partly cloudy',cloudy:'Cloudy',rain:'Rain',storm:'Thunderstorm'};
-const shownWx=()=>UI.wx||S.weather?.now.kind||'partly';
+const shownWx=()=>S.weather?.now.kind||'partly';
 const wxName=(c,night)=>c==='sunny'&&night?'Clear':WX[c];
 
 function wxIcon(c,night,s=56){
@@ -105,7 +105,6 @@ function hero(){
  const open=myTasks().filter(t=>t.status!=='completed').length;
  const d=new Date(),f=o=>d.toLocaleDateString('en-GB',{timeZone:TZ,...o});
  const w=shownWx();
- const chips=(act,cur,list)=>list.map(([v,l])=>`<button class="${(cur||'')===v?'on':''}" data-act="${act}" data-id="${v}">${l}</button>`).join('');
  return`<section class="hero" data-key="hero">
  <div class="greet"><h1>${g}, ${esc(first(me()))}.</h1><p>${open?`You have ${open} open task${open>1?'s':''}. One step at a time.`:'Your list is clear. Enjoy the calm.'}</p></div>
  <div class="hero-row">
@@ -118,8 +117,6 @@ function hero(){
    ${W.source==='google'?'<span class="small muted">Source: Includes weather data from Google.</span>':''}
   </div>`:''}
  </div>
- ${S.me.admin?`<div class="preview"><button class="pill" data-act="preview" aria-expanded="${!!UI.preview}">${ic('sliders-horizontal')} Preview sky</button>
- ${UI.preview?`<div class="pop" data-key="pop"><span class="small muted">Time of day</span><div class="chips">${chips('scene',UI.scene,[['','Now'],['morning','Morning'],['noon','Noon'],['dusk','Afternoon'],['night','Evening']])}</div><span class="small muted">Weather</span><div class="chips">${chips('wx',UI.wx,[['','Now'],['sunny','Sunny'],['partly','Partly'],['cloudy','Cloudy'],['rain','Rain'],['storm','Storm']])}</div></div>`:''}</div>`:''}
  </section>`;
 }
 function tick(){

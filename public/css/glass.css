@@ -70,7 +70,6 @@ body{background:#1d2250}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
 .temp{font-size:56px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
 .weather .wi{filter:drop-shadow(0 3px 8px rgb(20 25 70/.3))}
-.preview{position:absolute;right:4px;top:6px}
 .pill{display:flex;align-items:center;gap:7px;border-radius:20px;padding:6px 13px;font-size:12px;font-weight:700}
 .pop{position:absolute;right:0;top:42px;width:min(300px,86vw);background:color-mix(in srgb,var(--surface) 94%,transparent);border:1px solid var(--edge);border-radius:18px;padding:13px;box-shadow:0 20px 40px -18px rgb(10 12 40/.6);animation:pop2 .35s var(--ease)}
 @keyframes pop2{from{opacity:0;transform:translateY(-8px) scale(.96)}}

@@ -71,7 +71,7 @@ const A={
  nav(id){UI.room=null;S.room=null;if(id==='reading'){S.rooms=null;S.library=null}if(id==='feedback')S.feedback=null;UI.account=false;UI.bell=false;UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox','profile','feedback','why'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
  dock(id){if(id==='home'){UI.sub=null;if(UI.view==='overview')$('#scroll').scrollTo({top:0,behavior:still()?'auto':'smooth'});A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
- scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},plevel(id){UI.plevel=id},announce(){UI.modal={type:'announce'}},person(id){UI.modal={type:'person',id}},
+ ptab(id){UI.ptab=id},plevel(id){UI.plevel=id},announce(){UI.modal={type:'announce'}},person(id){UI.modal={type:'person',id}},
  widgets(){UI.modal={type:'widgets'}},wtoggle(id){const w=prefs().widgets;w[id]=w[id]===false;savePrefs()},
  fav(id){prefs().favs[id]=!prefs().favs[id];savePrefs()},
  async signout(){await Push.disable();Music.stop();Reader.close();flushPrefs();await fetch('/auth/logout',{method:'POST',headers:{'X-Synapse':'1'}});location.href='/login'},
@@ -244,7 +244,7 @@ document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=
   ulink:()=>{if(v){el.value='';return unitPatch({link:v})}},
   ptitle:()=>adminDo('PATCH','/people/'+id,{title:v}),plevelset:()=>adminDo('PATCH','/people/'+id,{level:v}).then(()=>toast('Level updated')).catch(x=>{el.value=el.dataset.v;throw x}),prole:()=>adminDo('PATCH','/people/'+id,{role:v}).then(()=>toast('Role updated')).catch(x=>{el.value=el.dataset.v;throw x})};
  if(C[k])run(C[k])});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.account||UI.bell)UI.account=UI.bell=false;else if(UI.sub||UI.preview){UI.sub=null;UI.preview=false}else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.account||UI.bell)UI.account=UI.bell=false;else if(UI.sub)UI.sub=null;else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
 addEventListener('popstate',()=>{if(backLayer())return;const v=location.hash.slice(1)||'overview';if(V[v]){UI.goingBack=true;A.nav(v);render()}});
 addEventListener('pagehide',flushPrefs);
 
