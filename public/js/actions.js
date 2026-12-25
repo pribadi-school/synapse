@@ -42,6 +42,7 @@ const adminDo=async(m,p,b)=>{const j=await api(m,'/admin'+p,b);S.admin=j.admin;r
 
 /* data that is only fetched when a screen needs it */
 const LOAD={
+ feedback:()=>api('GET','/feedback'),
  emails:()=>api('GET','/google/mail'),files:()=>api('GET','/google/drive?q='+encodeURIComponent(UI.drive)),gtasks:()=>api('GET','/google/tasks'),admin:()=>api('GET','/admin'),whitelist:()=>api('GET','/whitelist'),rooms:()=>api('GET','/rooms'),people:()=>api('GET','/people'),library:()=>api('GET','/library').then(j=>({library:j.books})),
  gevents:()=>api('GET','/google/events?around='+UI.month+'-15').then(j=>{const seen=new Map((S.gevents||[]).map(e=>[e.id,e]));const a=addDays(UI.month+'-15',-40),b=addDays(UI.month+'-15',45);for(const[k,e]of seen)if(e.date>=a&&e.date<=b)seen.delete(k);j.gevents.forEach(e=>seen.set(e.id,e));return{gevents:[...seen.values()]}})};
 const loading={};
@@ -58,6 +59,7 @@ function need(){
  if(linked('tasks')&&v==='tasks')want('gtasks');
  if(S.me.admin&&v.startsWith('a_'))want('admin');
  if(v==='whitelist'&&canWhitelist())want('whitelist');
+ if(v==='feedback')want('feedback');
  if(v==='reading'){want('library');if(!UI.room)want('rooms')}
 }
 
@@ -65,7 +67,8 @@ const A={
  ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...roomActions,...peopleActions,...saving(quranActions,Tahfiz),...saving(brainActions,Brain),...saving(boardActions,Brain),
  account(){UI.account=!UI.account},
  bell(){UI.bell=!UI.bell},
- nav(id){UI.room=null;S.room=null;if(id==='reading'){S.rooms=null;S.library=null}UI.account=false;UI.bell=false;UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox','profile'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
+ async rate(n){Object.assign(S,await api('PUT','/feedback/rating',{stars:+n}));toast('Thank you for rating! ⭐')},
+ nav(id){UI.room=null;S.room=null;if(id==='reading'){S.rooms=null;S.library=null}if(id==='feedback')S.feedback=null;UI.account=false;UI.bell=false;UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox','profile','feedback'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
  dock(id){if(id==='home'){UI.sub=null;if(UI.view==='overview')$('#scroll').scrollTo({top:0,behavior:still()?'auto':'smooth'});A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
  scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},plevel(id){UI.plevel=id},announce(){UI.modal={type:'announce'}},person(id){UI.modal={type:'person',id}},
@@ -142,7 +145,7 @@ async function coverOf(file){
 /* forms: a returned promise keeps the form locked until the server has answered */
 const F={
  async announce(d){const j=await api('POST','/announcements',{text:d.text,level:d.level,teachers:!!d.teachers});UI.modal=null;toast(`Sent to ${j.sent} ${j.sent===1?'person':'people'}`)},
- ...schoolForms,...moneyForms,...whitelistForms,...roomForms,...peopleForms,...saving(quranForms,Tahfiz),
+ ...schoolForms,...feedbackForms,...moneyForms,...whitelistForms,...roomForms,...peopleForms,...saving(quranForms,Tahfiz),
  async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review,schoolwork:!!d.schoolwork,together:!!d.together},to=chosenFrom(d,'u'),mates=chosenFrom(d,'c');
   if(m.delegate&&!m.id){if(!to.length)return toast('Choose at least one person');b.assignees=to}
   // names that have not loaded yet must not be read as "nobody"
