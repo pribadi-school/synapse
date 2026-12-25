@@ -58,3 +58,9 @@ input[type=file]::file-selector-button{font:600 13px/1 inherit;font-family:inher
 .appfoot{margin:28px auto 0;padding:0 8px;text-align:center;font-size:11.5px;color:var(--sky-ink,var(--muted));text-shadow:var(--sky-glow,none);opacity:.8}
 .login .foot-in{font-size:11.5px}
 
+/* why synapse */
+.page[data-key="why"]>*{width:100%;max-width:640px;margin-inline:auto}
+.card.why{display:flex;gap:14px;align-items:flex-start}
+.card.why>i{font-size:22px;width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:var(--soft);color:var(--strong)}
+.card.why>div{display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-width:0}
+
