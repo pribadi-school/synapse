@@ -23,12 +23,16 @@ function theme(){
 /* On phones the top buttons belong to the page and scroll with it; on larger screens they stay put. */
 const narrow=matchMedia('(max-width:860px)');
 narrow.addEventListener('change',()=>{if(S.me)render()});
+/* the bell opens the newest few; the Inbox keeps the whole history */
+const bellPop=unread=>`<div class="pop bellpop" data-key="bell-pop"><div class="row between"><b>Notifications</b>${unread?'<button class="small" data-act="readall">Mark all read</button>':''}</div>
+ <div class="belllist">${S.notifs.slice(0,5).map(n=>`<button class="${n.read?'':'new'}" data-act="notif" data-id="${n.id}" data-key="b${n.id}"><span>${esc(n.text)}</span><span class="small muted">${ago(n.at)}</span></button>`).join('')||'<p class="small muted">Nothing yet.</p>'}</div>
+ <button class="btn" data-act="nav" data-id="notifications">Open Inbox</button></div>`;
 function shell(){
  const p=prefs(),mg=UI.ws==='management';
  const unread=S.notifs.filter(n=>!n.read).length,newd=myTasks().filter(t=>t.status==='assigned'&&t.assignee===S.me.id).length;
  const head=`<header class="top"><button class="ib" data-act="mini" aria-label="Collapse sidebar">${ic('sidebar-simple')}</button>
  <button class="capbtn" data-act="nav" data-id="capture">${ic('lightning')}<span class="cap-l">Capture a task, meeting or reminder…</span></button><span class="grow"></span>
- ${musicButton()}<button class="ib" data-act="nav" data-id="notifications" aria-label="Notifications">${ic('bell')}${unread?'<span class="dot"></span>':''}</button>
+ ${musicButton()}<div class="bellwrap" data-key="bell"><button class="ib" data-act="bell" aria-label="Notifications" aria-expanded="${!!UI.bell}">${ic('bell')}${unread?'<span class="dot"></span>':''}</button>${UI.bell?bellPop(unread):''}</div>
  <div class="account" data-key="account"><button class="who row" data-act="account" aria-label="Account" aria-expanded="${!!UI.account}">${avatar(S.me.id,24)}<span class="lbl">${esc(first(me()))}</span></button>${UI.account?`<div class="pop" data-key="account-pop"><div class="acct"><b>${esc(me().name)}</b><br><span class="small muted">${esc(me().email)}</span></div><button data-act="nav" data-id="settings">${ic('gear-six')} Settings and appearance</button><button data-act="signout">${ic('sign-out')} Sign out</button></div>`:''}</div></header>`;
  return`<div class="app ${p.mini?'mini':''} ${UI.open?'open':''}">
  <nav class="side" aria-label="Main"><div class="brand"><span class="mark"><img src="/img/logo.svg" alt=""></span><span class="lbl"><b>Pribadi Synapse</b><br><span class="small muted">Pribadi Depok School</span></span></div>

@@ -64,7 +64,8 @@ function need(){
 const A={
  ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...roomActions,...peopleActions,...saving(quranActions,Tahfiz),...saving(brainActions,Brain),...saving(boardActions,Brain),
  account(){UI.account=!UI.account},
- nav(id){UI.room=null;S.room=null;if(id==='reading'){S.rooms=null;S.library=null}UI.account=false;UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
+ bell(){UI.bell=!UI.bell},
+ nav(id){UI.room=null;S.room=null;if(id==='reading'){S.rooms=null;S.library=null}UI.account=false;UI.bell=false;UI.sub=null;if(id==='capture'){UI.capture=null;UI.modal={type:'capture'};return}if(id==='notifications')id='inbox';if(id!=='breathe')Breath.stop();UI.view=id;UI.drawer=null;UI.modal=null;if(id.startsWith('m_')&&canManage())UI.ws='management';else if(!['assistant','settings','inbox'].includes(id)&&!id.startsWith('a_'))UI.ws='personal'},
  ws(id){UI.ws=id;A.nav(id==='management'?'m_overview':'overview')},
  dock(id){if(id==='home'){UI.sub=null;if(UI.view==='overview')$('#scroll').scrollTo({top:0,behavior:still()?'auto':'smooth'});A.nav('overview')}else{UI.sub=UI.sub===id?null:id;if(UI.sub)UI.lastSub=id}},subclose(){UI.sub=null},mini(){prefs().mini=!prefs().mini;savePrefs()},
  scene(id){UI.scene=id||null},wx(id){UI.wx=id||null},preview(){UI.preview=!UI.preview},ptab(id){UI.ptab=id},plevel(id){UI.plevel=id},announce(){UI.modal={type:'announce'}},person(id){UI.modal={type:'person',id}},
@@ -90,7 +91,7 @@ const A={
  day(id){UI.day=id},week(n){UI.week=+n?UI.week+ +n:0},
  month(n){if(+n){const d=new Date(UI.month+'-15T12:00:00Z');d.setUTCMonth(d.getUTCMonth()+ +n);UI.month=d.toISOString().slice(0,7)}else{UI.month=today().slice(0,7);UI.day=today()}if(linked('calendar'))fetchPart("gevents")},
  readall(){return sync('POST','/notifs/read',{})},
- async notif(id){const n=S.notifs.find(x=>x.id===id);if(task(n.task))UI.drawer=n.task;else if(n.link&&n.link!=='tasks')A.nav(n.link);if(!n.read)await sync('POST','/notifs/read',{id})},
+ async notif(id){const n=S.notifs.find(x=>x.id===id);UI.bell=false;if(task(n.task))UI.drawer=n.task;else A.nav(n.link&&n.link!=='tasks'?n.link:'inbox');if(!n.read)await sync('POST','/notifs/read',{id})},
  reload(k){S[k]=null;S.failed={}},
  async mail(id){UI.view='gmail';UI.mail=S.emails.find(m=>m.id===id);render();if(UI.mail.body!==undefined)return;const{message}=await api('GET','/google/mail/'+encodeURIComponent(id));Object.assign(S.emails.find(m=>m.id===id)||{},message);if(UI.mail?.id===id)UI.mail=S.emails.find(m=>m.id===id)||message},
  mailtask(){UI.modal={type:'task',title:UI.mail.subject.slice(0,200),desc:(UI.mail.body||'').slice(0,1500)}},
@@ -206,7 +207,7 @@ async function run(fn){
  try{const p=fn();render();if(p?.then){await p;render()}}
  catch(e){toast(e.message);if(e.status===409||e.status===404)await refresh();else render()}
 }
-document.addEventListener('click',e=>{if(UI.account&&!e.target.closest('.account')){UI.account=false;render()}const el=e.target.closest('[data-act]');if(!el||el.disabled)return;run(()=>A[el.dataset.act]?.(el.dataset.id,el))});
+document.addEventListener('click',e=>{if(UI.account&&!e.target.closest('.account')){UI.account=false;render()}if(UI.bell&&!e.target.closest('.bellwrap')){UI.bell=false;render()}const el=e.target.closest('[data-act]');if(!el||el.disabled)return;run(()=>A[el.dataset.act]?.(el.dataset.id,el))});
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.dataset.busy)return;f.dataset.busy=1;await run(()=>F[f.dataset.form]?.(Object.fromEntries(new FormData(f)),f));delete f.dataset.busy});
 document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k)return;
  if(k==='progress')task(el.dataset.id).progress=+el.value;
@@ -239,7 +240,7 @@ document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=
   ulink:()=>{if(v){el.value='';return unitPatch({link:v})}},
   ptitle:()=>adminDo('PATCH','/people/'+id,{title:v}),plevelset:()=>adminDo('PATCH','/people/'+id,{level:v}).then(()=>toast('Level updated')).catch(x=>{el.value=el.dataset.v;throw x}),prole:()=>adminDo('PATCH','/people/'+id,{role:v}).then(()=>toast('Role updated')).catch(x=>{el.value=el.dataset.v;throw x})};
  if(C[k])run(C[k])});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.account)UI.account=false;else if(UI.sub||UI.preview){UI.sub=null;UI.preview=false}else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.account||UI.bell)UI.account=UI.bell=false;else if(UI.sub||UI.preview){UI.sub=null;UI.preview=false}else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
 addEventListener('popstate',()=>{if(backLayer())return;const v=location.hash.slice(1)||'overview';if(V[v]){A.nav(v);render()}});
 addEventListener('pagehide',flushPrefs);
 

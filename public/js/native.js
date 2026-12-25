@@ -6,7 +6,7 @@ document.addEventListener('touchstart',()=>{},{passive:true});
 /* ---------- back ---------- */
 /* While something is open over a page there is one extra history entry, so "back" closes that thing
    instead of leaving the page. Closing it with its own button gives the entry back. */
-const layered=()=>Reader.isOpen()||!!(UI.account||UI.modal||UI.drawer||UI.sub||UI.room);
+const layered=()=>Reader.isOpen()||!!(UI.account||UI.bell||UI.modal||UI.drawer||UI.sub||UI.room);
 let returning=false,queued=false;
 function syncLayers(){
  if(queued)return;queued=true;
@@ -21,7 +21,7 @@ function backLayer(){
  if(returning){returning=false;syncLayers();return true}
  if(!layered())return false;
  if(Reader.isOpen())Reader.back();
- else if(UI.account)UI.account=false;else if(UI.modal)UI.modal=null;else if(UI.drawer)UI.drawer=null;else if(UI.sub)UI.sub=null;else roomLeaveView();
+ else if(UI.account||UI.bell)UI.account=UI.bell=false;else if(UI.modal)UI.modal=null;else if(UI.drawer)UI.drawer=null;else if(UI.sub)UI.sub=null;else roomLeaveView();
  render();syncLayers();return true;
 }
 

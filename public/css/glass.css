@@ -201,3 +201,15 @@ header.top{position:relative;z-index:6}
 /* finished today: still in place, but greyed and crossed out */
 .list>div.finished>:not(.check){opacity:.5;filter:grayscale(1);transition:opacity .4s,filter .4s}
 .list>div.finished .done-t{opacity:1}
+
+/* bell popup: hangs from the header's right edge, so it never runs off a phone screen */
+.bellpop{display:flex;flex-direction:column;gap:8px;top:calc(100% - 4px);right:24px;width:min(360px,calc(100% - 24px));text-align:left;text-shadow:none;color:var(--ink);padding:12px}
+.bellpop .small[data-act]{color:var(--strong);font-weight:600;padding:4px}
+.belllist{display:flex;flex-direction:column;max-height:min(46vh,360px);overflow-y:auto}
+.belllist button{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;width:100%;padding:10px 6px;text-align:left;border-bottom:1px solid var(--line);color:var(--ink)}
+.belllist button:last-child{border-bottom:0}
+.belllist button.new{font-weight:700}
+.belllist button .muted{flex:none;font-weight:400}
+.bellpop>.btn{width:100%;min-height:40px}
+@media(max-width:860px){.bellpop{right:0;width:100%;max-width:360px}}
+
