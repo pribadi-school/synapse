@@ -111,6 +111,7 @@ const A={
  async undohabit(id){const h=habit(id);if(!h.value)return;h.value=Math.max(0,Math.round((h.value-h.step)*10)/10);render();await sync('POST',`/habits/${id}/log`,{add:-h.step})},
  newhabit(){UI.modal={type:'habit'}},delhabit(id){confirmBox('Remove this habit?','Its history is removed too.','Remove habit',()=>sync('DELETE','/habits/'+id))},
  bpattern(id){Breath.stop();UI.breath.pattern=id},bminutes(n){Breath.stop();UI.breath.minutes=+n},breathe(){UI.breath.on?Breath.stop():Breath.start()},
+ bbuzz(){const on=!buzzOn();try{localStorage.setItem('buzz',on?'1':'0')}catch{}if(canBuzz())navigator.vibrate(on?[220]:0);render()},
  delnote(id){confirmBox('Delete this note?','This cannot be undone.','Delete note',()=>sync('DELETE','/notes/'+id))},
  delres(id){return sync('DELETE','/resources/'+id)},
  ask(q){UI.chat.push(['me',q],['',answer(q)])},
@@ -170,6 +171,12 @@ const F={
 };
 
 /* guided breathing */
+/* A different buzz for each step, so it can be followed with eyes closed. iPhone and iPad give web apps
+   no vibration at all; the choice is kept on the device, since only some devices have it. */
+const BUZZ={'Breathe in':[220],Hold:[70,90,70],'Breathe out':[500],done:[120,90,120,90,360]};
+const canBuzz=()=>!!navigator.vibrate&&matchMedia('(pointer:coarse)').matches;
+const buzzOn=()=>{try{return localStorage.getItem('buzz')!=='0'}catch{return true}};
+const buzz=k=>{if(canBuzz()&&buzzOn())navigator.vibrate(BUZZ[k]||0)};
 const Breath={
  start(){
   const b=UI.breath,steps=BREATH[b.pattern][2],t0=Date.now(),total=steps.reduce((a,s)=>a+s[1],0),end=b.minutes*60;b.on=true;b.t0=t0;let cur=-1;
@@ -179,13 +186,14 @@ const Breath={
    const s=(Date.now()-t0)/1000;if(s>=stop)return Breath.stop(true);
    let x=s%total,i=0;while(x>=steps[i][1])x-=steps[i++][1];
    const orb=$('.breath-orb');if(!orb)return Breath.stop();
-   if(i!==cur){cur=i;$('#b-say').textContent=steps[i][0];if(steps[i][0]!=='Hold'){orb.style.transitionDuration=steps[i][1]+'s';orb.style.transform=`scale(${steps[i][0]==='Breathe in'?1:.45})`}}
+   if(i!==cur){cur=i;buzz(steps[i][0]);$('#b-say').textContent=steps[i][0];if(steps[i][0]!=='Hold'){orb.style.transitionDuration=steps[i][1]+'s';orb.style.transform=`scale(${steps[i][0]==='Breathe in'?1:.45})`}}
    $('#b-count').textContent=Math.ceil(steps[i][1]-x);
   };
   tick();b.timer=setInterval(tick,200);
  },
  async stop(done){
   const b=UI.breath;if(!b.on)return;clearInterval(b.timer);b.on=false;
+  if(done)buzz('done');else if(canBuzz())navigator.vibrate(0);
   const n=done?b.minutes:Math.floor((Date.now()-b.t0)/6e4),orb=$('.breath-orb'),h=habits().find(x=>x.key==='mind');
   if(orb){orb.style.transitionDuration='1s';orb.style.transform='scale(.45)';$('#b-say').textContent=done?'Well done':'Ready';$('#b-count').textContent=''}
   render();

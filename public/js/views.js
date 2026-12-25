@@ -169,6 +169,7 @@ V.breathe=()=>{const b=UI.breath,m=habits().find(h=>h.key==='mind');
  <div class="breath" data-own="breath"><div class="breath-ring"></div><div class="breath-orb"></div><div class="breath-text"><b id="b-say">Ready</b><span id="b-count"></span></div></div>
  <p class="muted" style="text-align:center">${BREATH[b.pattern][1]}: ${BREATH[b.pattern][2].map(x=>x[0].toLowerCase()+' '+x[1]).join(', ')} seconds</p>
  <div class="row wrap" style="justify-content:center">${tabs('bminutes',String(b.minutes),[['1','1 min'],['3','3 min'],['5','5 min']])}<button class="btn pri" data-act="breathe">${b.on?'Stop':'Start'}</button></div>
+ ${canBuzz()?`<button class="toggle" data-act="bbuzz" role="switch" aria-checked="${buzzOn()}"><span class="grow"><b>Vibration</b><br><span class="small muted">One buzz to breathe in, two short to hold, a long one to breathe out.</span></span><span class="knob"></span></button>`:/iP(hone|ad|od)/.test(navigator.userAgent)?'<p class="small muted" style="text-align:center">iPhone and iPad do not let web apps vibrate.</p>':''}
  ${m?`<p class="small muted" style="text-align:center">Mindfulness today: <b>${m.value}</b> of ${m.target} ${esc(m.unit)}</p>`:''}</section>`};
 const when=s=>s?fmt(s.slice(0,10))+' '+s.slice(11):'';
 /* days in a row with a page logged, counting back from today or yesterday */
