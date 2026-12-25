@@ -5,7 +5,7 @@ const express = require('express');
 const { rows, one, newId } = require('./db');
 const { ApiError, str, int, pick } = require('./check');
 
-const KINDS = ['advice', 'feature', 'problem', 'other'];
+const LABELS = { advice: 'Advice', feature: 'New feature', problem: 'Problem', other: 'Other' }, KINDS = Object.keys(LABELS);
 const MAX_FILE = 5 * 1024 * 1024, MAX_PER_DAY = 20;
 
 function mount(r, { pool }) {
@@ -36,6 +36,10 @@ function mount(r, { pool }) {
     if (Number(today.n) >= MAX_PER_DAY) throw new ApiError(429, 'That is a lot for one day. Please send the rest tomorrow.');
     const id = newId();
     await db('INSERT INTO feedback (id, user_id, kind, body) VALUES (?,?,?,?)', [id, req.user.id, kind, body]);
+    // Administrators hear about it in the bell, the Inbox and on their phones. The message itself stays off lock screens.
+    const admins = await db("SELECT id FROM users WHERE is_admin = 1 AND status = 'active' AND id <> ?", [req.user.id]);
+    const note = `New Kritik & Saran from ${req.user.name}: ${LABELS[kind]}.`.slice(0, 400);
+    if (admins.length) await db("INSERT INTO notifs (id, user_id, body, link) VALUES ?", [admins.map(a => [newId(), a.id, note, 'feedback'])]);
     res.json({ id, ...await list(req) });
   });
   // The attachment follows its message, so only the sender can add it, and only once.

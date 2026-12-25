@@ -16,6 +16,10 @@ test('everyone rates once, can change it, and only administrators see the others
   const sent = await teacher('POST', '/api/feedback', { kind: 'feature', text: 'A lesson plan page, please' });
   assert.equal(sent.status, 200);
   assert.equal((await teacher('POST', '/api/feedback', { text: '  ' })).status, 400);
+  const told = async c => (await c('GET', '/api/state')).body.notifs.filter(n => n.link === 'feedback');
+  assert.equal((await told(boss)).length, 1);
+  assert.match((await told(boss))[0].text, /New feature/);
+  assert.equal((await told(staff)).length + (await told(teacher)).length, 0);
   assert.equal((await staff('GET', '/api/feedback')).body.feedback.entries.length, 0);
   assert.equal((await teacher('GET', '/api/feedback')).body.feedback.rating, null);
   const all = (await boss('GET', '/api/feedback')).body.feedback;
