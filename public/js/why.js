@@ -1,12 +1,12 @@
 /* Why Synapse? A short introduction for staff. Every line here describes something the app really does. */
 const WHY=[
- ['squares-four','All school apps in one place','Open them from My Apps. Those marked “Synapse sign-in” need no other password.','apps','My Apps'],
- ['check-circle','Know what to do today','Your tasks, deadlines and timetable sit together, and the planner helps you set time aside.','tasks','My Tasks'],
- ['bell','Never miss a handover','When someone gives you work or invites you, the bell tells you, on your phone too once notifications are on.','inbox','Inbox'],
- ['books','Grow a little every week','Read in the Reading Room, follow your Qur’an Tahfiz and keep your weekly targets.','reading','Reading Room'],
- ['heartbeat','Look after yourself','Water, steps, medicine reminders, breathing and a short Brain Break between lessons.','habits','Habits & Wellness'],
+ ['squares-four','#6c7bff','Apps, one tap away','Open every school app from here. Those marked “Synapse sign-in” skip the password.','apps','My Apps'],
+ ['check-circle','#19b98b','Own your day','Tasks, deadlines and timetable together. Block time before things pile up.','tasks','My Tasks'],
+ ['bell','#ff9f43','Nothing slips','New work and invites land in your bell, and on your phone with notifications on.','inbox','Inbox'],
+ ['books','#b26bf5','Level up weekly','Read, keep your Qur’an Tahfiz going and hit your weekly targets.','reading','Reading Room'],
+ ['heartbeat','#ff6b8b','Recharge','Water, steps, medicine reminders, breathing and quick brain games.','habits','Wellness'],
 ];
-V.why=()=>head('Why Synapse?','One place for your school day, made for Pribadi teachers and staff.')+
- WHY.map(([i,title,text,view,label])=>`<section class="card why" data-key="why-${view}">${ic(i)}<div><h2>${title}</h2><p>${text}</p><button class="btn" data-act="nav" data-id="${view}">Open ${label}</button></div></section>`).join('')+
- `<section class="card why">${ic('lock-simple')}<div><h2>Your private things stay private</h2><p>Your habits, medicine, notes, reading, spiritual targets and personal tasks are only yours. Management sees school work, not these.</p></div></section>
- <section class="card why">${ic('device-mobile')}<div><h2>Start in one minute</h2><p>On your phone, open Synapse in the browser and choose <b>Add to Home Screen</b>. It then opens like any other app.</p><button class="btn pri" data-act="nav" data-id="feedback">Tell us what you need</button></div></section>`;
+V.why=()=>head('Why Synapse?','Your school day, in one place.')+
+ WHY.map(([i,color,title,text,view,label])=>`<section class="card why" style="--c:${color}" data-key="why-${view}">${ic(i)}<div><h2>${title}</h2><p>${text}</p><button class="btn" data-act="nav" data-id="${view}">Open ${label}</button></div></section>`).join('')+
+ `<section class="card why" style="--c:#22b8cf">${ic('lock-simple')}<div><h2>Your space stays yours</h2><p>Habits, medicine, notes, reading, spiritual targets and personal tasks are private. Management only sees school work.</p></div></section>
+ <section class="card why last" style="--c:#6c7bff">${ic('device-mobile')}<div><h2>Put it on your phone</h2><p>Open Synapse in the browser, choose <b>Add to Home Screen</b>, done.</p><button class="btn pri" data-act="nav" data-id="feedback">Share your idea</button></div></section>`;
