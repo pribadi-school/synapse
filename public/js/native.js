@@ -91,3 +91,44 @@ addEventListener('load',()=>setTimeout(newVersion,5e3));
  document.addEventListener('touchend',done);
  document.addEventListener('touchcancel',()=>{from=null;rest()});
 })();
+
+/* ---------- pull a sheet down to close it (phones) ---------- */
+(()=>{
+ let el=null,y0=0,x0=0,dy=0,t0=0;
+ const phone=matchMedia('(max-width:600px)');
+ document.addEventListener('touchstart',e=>{
+  el=null;if(!phone.matches||e.touches.length!==1||e.target.closest('input[type=range],[data-drag],textarea,select'))return;
+  const box=e.target.closest('.modal,.drawer');if(!box)return;
+  for(let n=e.target;n&&n!==box;n=n.parentElement)if(n.scrollTop>0)return;
+  if(box.scrollTop>0)return;
+  el=box;y0=e.touches[0].clientY;x0=e.touches[0].clientX;dy=0;t0=Date.now();
+ },{passive:true});
+ document.addEventListener('touchmove',e=>{
+  if(!el)return;const d=e.touches[0].clientY-y0;
+  if(!dy&&(d<0||Math.abs(e.touches[0].clientX-x0)>Math.abs(d))){el=null;return}
+  if(d<6)return;
+  if(e.cancelable)e.preventDefault();
+  dy=d;el.classList.add('sheeting');el.style.transition='none';el.style.translate=`0 ${d}px`;
+ },{passive:false});
+ const end=()=>{
+  if(!el)return;const box=el;el=null;if(!dy)return;
+  const close=dy>120||dy>50&&dy/(Date.now()-t0)>.6;
+  box.style.transition='translate .25s var(--ease)';box.style.translate=close?'0 100%':'';
+  if(close)setTimeout(()=>{if(box.classList.contains('drawer'))UI.drawer=null;else UI.modal=null;box.style.translate='';render();syncLayers()},200);
+ };
+ document.addEventListener('touchend',end);
+ document.addEventListener('touchcancel',end);
+})();
+
+/* ---------- swipe from the left edge to go back ---------- */
+/* Only for the iPhone home-screen app, which has no back gesture of its own; Android and browsers do. */
+(()=>{
+ if(navigator.standalone!==true)return;
+ let from=null;
+ document.addEventListener('touchstart',e=>{const t=e.touches[0];from=e.touches.length===1&&t.clientX<26&&!Reader.isOpen()?{x:t.clientX,y:t.clientY}:null},{passive:true});
+ document.addEventListener('touchend',e=>{
+  if(!from)return;const t=e.changedTouches[0],dx=t.clientX-from.x,dy=Math.abs(t.clientY-from.y);from=null;
+  if(dx>80&&dy<dx/2&&history.length>1)history.back();
+ });
+})();
+

@@ -78,6 +78,7 @@ const A={
  async alerts(){if(prefs().alerts&&Push.on){await Push.disable();prefs().alerts=false}else prefs().alerts=await Push.enable();savePrefs()},
  async pushon(){if(await Push.enable()){prefs().alerts=true;savePrefs()}},
  pushlater(){try{localStorage.setItem('pushlater','1')}catch(e){/* private window */}},
+ medall(){UI.medall=!UI.medall},
  async dose(i){const h=habits().find(x=>x.type==='med'),on=!h.taken[i];h.taken[i]=on;h.value+=on?1:-1;if(on)UI.pop={type:'med',i:+i,done:h.value>=h.target};render();await sync('POST',`/habits/${h.id}/dose`,{dose:+i})},editmed(){UI.modal={type:'med',meds:medDraft(habits().find(h=>h.type==='med')?.meds)}},
  filter(id){UI.filter=id},open(id){UI.modal=null;UI.drawer=id},close(){UI.drawer=null},closem(){UI.modal=null},
  new(){UI.modal={type:'task'};wantPeople()},delegate(){UI.modal={type:'task',delegate:true};wantPeople()},edit(id){UI.modal={type:'task',id,delegate:task(id).assignee!==S.me.id};wantPeople()},
@@ -244,7 +245,7 @@ document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=
   ptitle:()=>adminDo('PATCH','/people/'+id,{title:v}),plevelset:()=>adminDo('PATCH','/people/'+id,{level:v}).then(()=>toast('Level updated')).catch(x=>{el.value=el.dataset.v;throw x}),prole:()=>adminDo('PATCH','/people/'+id,{role:v}).then(()=>toast('Role updated')).catch(x=>{el.value=el.dataset.v;throw x})};
  if(C[k])run(C[k])});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(UI.account||UI.bell)UI.account=UI.bell=false;else if(UI.sub||UI.preview){UI.sub=null;UI.preview=false}else if(UI.modal)UI.modal=null;else UI.drawer=null;render()}});
-addEventListener('popstate',()=>{if(backLayer())return;const v=location.hash.slice(1)||'overview';if(V[v]){A.nav(v);render()}});
+addEventListener('popstate',()=>{if(backLayer())return;const v=location.hash.slice(1)||'overview';if(V[v]){UI.goingBack=true;A.nav(v);render()}});
 addEventListener('pagehide',flushPrefs);
 
 /* ---------- keeping up to date ---------- */

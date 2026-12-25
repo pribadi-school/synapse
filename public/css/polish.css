@@ -1,0 +1,55 @@
+/* The shared look: one serif voice for titles, pill controls, and a radius for each level
+   (card 22, things inside it 14, controls fully round). Loaded last. */
+
+/* titles */
+.head h1{font:600 30px/1.15 var(--serif);letter-spacing:-.012em}
+.head p{font-size:13.5px;max-width:48ch;margin-top:3px}
+.card h2,.modal h2,.drawer h2{font:600 17px/1.3 var(--serif);letter-spacing:-.004em}
+.card{border-radius:22px}
+
+/* controls */
+.btn{border-radius:999px;min-height:36px;padding:8px 16px}
+.btn.pri{box-shadow:0 8px 18px -12px var(--primary),inset 0 1px 0 rgb(255 255 255/.28)}
+.btn.ghost{box-shadow:none}
+.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;gap:2px;padding:4px;border-radius:999px;background:var(--bg)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto;white-space:nowrap;border-radius:999px;padding:7px 14px}
+/* controls sitting straight on the scenery need their own glass and the sky's ink */
+.page>.row:not(.head) .tabs{background:var(--glass)}
+.page>.row:not(.head)>span.row{color:var(--sky-ink);text-shadow:var(--sky-glow)}
+.page>.tabs{display:flex;padding:4px;border-radius:999px;background:var(--glass);border:1px solid var(--edge)}
+.page>.tabs button{flex:1 0 auto}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{border-radius:14px;padding:10px 13px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 30%,transparent)}
+input[type=radio]{width:18px;height:18px;min-width:18px;accent-color:var(--primary)}
+input[type=file]{max-width:100%;font-size:13px;color:var(--muted)}
+input[type=file]::file-selector-button{font:600 13px/1 inherit;font-family:inherit;border:0;border-radius:999px;padding:10px 15px;margin-right:10px;background:var(--soft);color:var(--strong);cursor:pointer}
+
+/* nothing here yet: a calm mark, not a stray line of text */
+.empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:18px 12px;color:var(--muted)}
+.empty>i{font-size:22px;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:var(--soft);color:var(--strong)}
+
+/* money total: the theme's own colour, not a stock purple-to-pink wash */
+.moneyhero{background:color-mix(in srgb,var(--primary) 62%,#10163a);box-shadow:inset 0 1px 0 rgb(255 255 255/.2),var(--shadow)}
+
+/* medication: one line per medicine */
+.medlist{display:flex;flex-direction:column}
+.medrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.medrow:first-child{border-top:0}
+.medrow>p{min-width:0;font-weight:700;overflow-wrap:anywhere;line-height:1.3}
+.medrow>p .small{display:block;font-weight:400}
+.medtimes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:none;max-width:62%}
+.medchip{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:6px 11px;border-radius:999px;border:1.5px solid var(--line);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.medchip.due{border-color:#e2708a;background:color-mix(in srgb,#e2708a 22%,transparent)}
+.medchip.done{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.medchip:active{transform:scale(.95)}
+
+/* on a phone, windows rise from the bottom and can be pulled down to close */
+@media(max-width:600px){
+ .modal,.drawer{left:0;right:0;top:auto;bottom:0;translate:none;width:100%;max-height:calc(100% - env(safe-area-inset-top) - 24px);overflow-y:auto;border-radius:26px 26px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom));animation:sheet-up .38s var(--ease) both;box-shadow:0 -18px 40px -24px rgb(5 8 30/.7)}
+ .modal::before,.drawer::before{content:"";display:block;width:40px;height:5px;margin:0 auto 14px;border-radius:9px;background:color-mix(in srgb,var(--ink) 28%,transparent);flex:none}
+ [data-kb] .modal,[data-kb] .drawer{top:auto;bottom:var(--kb);max-height:calc(100% - var(--kb) - 12px)}
+ .sheeting{animation:none!important}
+}
+@keyframes sheet-up{from{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){.modal,.drawer{animation:none}}

@@ -6,7 +6,7 @@ const bar=v=>`<div class="bar"><i style="width:${v}%"></i></div>`;
 const check=(on,act,id,label)=>`<button class="check${on?' on':''}" data-act="${act}" data-id="${id}" aria-pressed="${!!on}" aria-label="${esc(label)}"><svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 4.5"/></svg></button>`;
 const LABEL={assigned:'Assigned',acknowledged:'Acknowledged',in_progress:'In progress',in_review:'In review',completed:'Completed',blocked:'Blocked'};
 const tag=t=>overdue(t)?'<span class="tag bad">Overdue</span>':`<span class="tag ${t.status==='completed'?'ok':t.status==='blocked'?'bad':t.status==='in_review'?'warn':'pri'}">${LABEL[t.status]}</span>`;
-const empty=s=>`<p class="muted" style="padding:10px 0">${s}</p>`;
+const empty=s=>`<div class="empty">${ic('leaf')}<p>${s}</p></div>`;
 const head=(title,sub,right='')=>`<div class="head row between wrap"><div><h1>${title}</h1><p class="muted">${sub}</p></div>${right}</div>`;
 const card=(title,body,right='',style='')=>`<section class="card" style="${style}"><div class="row between wrap" style="margin-bottom:8px"><h2>${title}</h2>${right}</div>${body}</section>`;
 const go=(v,label)=>`<button class="btn ghost" data-act="nav" data-id="${v}">${label}</button>`;

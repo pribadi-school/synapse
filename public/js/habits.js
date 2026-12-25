@@ -20,16 +20,21 @@ const cups=h=>`<div class="cups" aria-hidden="true">${Array.from({length:Math.mi
 /* the card fills with liquid as today's amount is logged */
 const liquid=(v,color='')=>`<span class="liq${v>0?'':' dry'}" style="--v:${Math.max(0,Math.min(100,v))}%${color?';--liq:'+color:''}" aria-hidden="true"><i></i><i></i></span>`;
 const capsule=(cls='')=>`<svg class="capsule ${cls}" width="22" height="44" viewBox="0 0 24 48" aria-hidden="true"><path d="M2 24V12a10 10 0 0 1 20 0v12z" fill="#ff8f8a"/><path d="M2 24h20v12a10 10 0 0 1-20 0z" fill="#fff7e8"/><rect x="2" y="2" width="20" height="44" rx="10" fill="none" stroke="#b4576b" stroke-width="2"/><path d="M7 11v9" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/></svg>`;
-function medArt(h,from,to){
+/* one medicine on one line, its times as chips to tap; only three show until the person asks for the rest */
+function medRow(h,m,from){
  const n=nowParts(),now=two(n.h)+':'+two(n.m);
- return`<div class="blister">${h.doses.slice(from,to).map((t,j)=>{const i=from+j,done=h.taken[i],due=!done&&t<=now;return`<button class="pocket ${done?'done':''} ${due?'due':''}" data-act="dose" data-id="${i}" data-key="d${i}" aria-pressed="${!!done}" aria-label="${t} dose ${done?'taken':'not taken'}"><span class="well">${done?'<svg class="tick" viewBox="0 0 24 24"><path d="M5 13l4.5 4.5L19 7"/></svg>':capsule()}</span><b>${t}</b><span class="small">${done?'Taken':due?'Due':'Later'}</span></button>`}).join('')}</div>`;
+ return`<div class="medrow" data-key="m${from}"><p>${esc(m.name)}${m.dose?`<span class="small muted">${esc(m.dose)}</span>`:''}</p><div class="medtimes">${m.times.map((t,j)=>{const i=from+j,done=h.taken[i],due=!done&&t<=now;return`<button class="medchip ${done?'done':due?'due':''}" data-act="dose" data-id="${i}" data-key="d${i}" aria-pressed="${!!done}" aria-label="${esc(m.name)}, ${t} dose ${done?'taken':due?'due now':'not yet due'}">${done?ic('check'):''}${t}</button>`}).join('')}</div></div>`;
 }
 function medCard(h,right=''){
  const left=h.doses.length-h.value;
  if(!h.doses.length)return`${liquid(0)}<div class="row between"><h2>${ic('pill',true)} Medication</h2>${right}</div><p class="muted">Track daily medicine or vitamins, with a reminder for each dose.</p><div><button class="btn" data-act="editmed">${ic('plus')} Set up</button></div><p class="small muted">${ic('lock-simple')} Only you can see this.</p>`;
  let at=0;
+ const n=nowParts(),now=two(n.h)+':'+two(n.m);
+ // what needs doing comes first: due, then later, then already taken
+ const rows=h.meds.map(m=>{const from=at;at+=m.times.length;const open=m.times.filter((t,j)=>!h.taken[from+j]);return{m,from,rank:open.some(t=>t<=now)?0:open.length?1:2}});
+ const shown=UI.medall||rows.length<=3?rows:[...rows].sort((a,b)=>a.rank-b.rank).slice(0,3);
  return`${liquid(pct(h.value,h.doses.length),'#e2708a')}<div class="row between"><h2>${ic('pill',true)} Medication</h2><div class="row">${right}<button class="ib" data-act="editmed" aria-label="Edit medication">${ic('pencil-simple')}</button></div></div>
- <p class="small muted">${left?left+' dose'+(left>1?'s':'')+' left today':'All taken today'}</p>${h.meds.map(m=>{const from=at;at+=m.times.length;return`<div class="med-one"><p><b>${esc(m.name)}</b>${m.dose?` <span class="tag">${esc(m.dose)}</span>`:''}</p>${medArt(h,from,at)}</div>`}).join('')}<p class="small muted">${ic('lock-simple')} Only you can see this.</p>`;
+ <p class="small muted">${left?left+' dose'+(left>1?'s':'')+' left today':'All taken today'} · only you can see this</p><div class="medlist">${shown.map(r=>medRow(h,r.m,r.from)).join('')}</div>${rows.length>3?`<button class="btn ghost" data-act="medall">${UI.medall?'Show fewer':'Show all '+rows.length+' medicines'}</button>`:''}`;
 }
 
 /* a progress ring with a small moving scene inside */
@@ -65,9 +70,9 @@ function celebrate(pop){
    w.querySelector('.stream').animate([{opacity:0,transform:'translateY(-145px)'},{opacity:.95,transform:'translateY(0)',offset:.3},{opacity:.95,offset:.7},{opacity:0,transform:'translateY(150px)'}],{duration:1100,easing:'ease-in-out'});
    w.animate([{transform:'rotate(0)'},{transform:'rotate(-4deg)'},{transform:'rotate(3deg)'},{transform:'rotate(0)'}],{duration:600,delay:500});
    floatText(w,'+1 glass');setTimeout(()=>burst(w,['#8fd6ff','#2f8fe8','#cdeeff'],pop.done?28:12),550)})}
- else if(pop.type==='med'){const p=document.querySelector(`.pocket[data-key="d${pop.i}"]`);if(!p)return;
+ else if(pop.type==='med'){const p=document.querySelector(`.medchip[data-key="d${pop.i}"]`);if(!p)return;
    const fx=document.createElement('div');fx.innerHTML=capsule('flying');const c=fx.firstChild,r=p.getBoundingClientRect();
-   Object.assign(c.style,{position:'fixed',left:r.left+r.width/2-11+'px',top:r.top+10+'px',zIndex:80,pointerEvents:'none'});document.body.append(c);
+   Object.assign(c.style,{position:'fixed',left:r.left+r.width/2-11+'px',top:r.top-5+'px',zIndex:80,pointerEvents:'none'});document.body.append(c);
    c.animate([{transform:'translateY(0) rotate(0)',opacity:1},{transform:'translateY(-70px) rotate(220deg) scale(1.35)',opacity:1,offset:.6},{transform:'translateY(-48px) rotate(360deg) scale(.1)',opacity:0}],{duration:900,easing:'cubic-bezier(.3,.7,.4,1)'}).onfinish=()=>c.remove();
    p.animate([{transform:'scale(1)'},{transform:'scale(.9)'},{transform:'scale(1.06)'},{transform:'scale(1)'}],{duration:500});
    setTimeout(()=>burst(p,['#ff8f8a','#ffd45c','#9be0b0','#fff7e8'],pop.done?26:14),520)}

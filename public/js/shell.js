@@ -68,7 +68,7 @@ function render(){
  const page=UI.view,changed=page!==lastPage;
  updateSky();patch($('#root'),shell());patch($('#dock'),dock());patch($('#layer'),drawer()+modal());
  if(changed){if(lastPage&&location.hash.slice(1)!==(page==='overview'?'':page))history[history.state?.layer?'replaceState':'pushState'](null,'',page==='overview'?'/':'#'+page);
-  if(lastPage&&!still())$('#scroll .page')?.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE});lastPage=page;$('#scroll').scrollTop=0;document.title=(NAV.concat(MNAV,ANAV).flatMap(g=>g[1]).find(x=>x[0]===page)?.[1]||({profile:'My Profile',feedback:'Feedback & Suggestions'})[page]||'Synapse')+' | Pribadi Synapse'}
+  if(lastPage&&!still())$('#scroll .page')?.animate([{opacity:0,transform:narrow.matches?`translateX(${UI.goingBack?-28:28}px)`:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:280,easing:EASE});lastPage=page;UI.goingBack=false;$('#scroll').scrollTop=0;document.title=(NAV.concat(MNAV,ANAV).flatMap(g=>g[1]).find(x=>x[0]===page)?.[1]||({profile:'My Profile',feedback:'Feedback & Suggestions'})[page]||'Synapse')+' | Pribadi Synapse'}
  document.querySelectorAll('.picker .count').forEach(n=>countPicked(n.closest('.picker')));
  need();
  br3dSync();
