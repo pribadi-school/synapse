@@ -7,17 +7,28 @@ const CA_SUBJECTS=[
  ['Cambridge AS/A Level',['Mathematics','English as a Second Language','Physics','Biology','Chemistry'].map(x=>'Cambridge AS/A Level '+x)],
  ['National and local subjects',['Bahasa Arab','Bahasa Indonesia','Bahasa Sunda','Bahasa Turki','Ekonomi','ICT','Musik','Pendidikan Jasmani, Kesehatan dan Olahraga','Pendidikan Agama Islam','Pendidikan Kewarganegaraan (PKn)','Sejarah','Seni Budaya','Sosiologi']]];
 const caShort=s=>s.replace('Cambridge Lower Secondary','LS').replace('Cambridge IGCSE','IGCSE').replace('Cambridge AS/A Level','AS/A').replace('as a Second Language','ESL');
+/* one colour per grade, the same as on the student page; grade 10's yellow needs dark text */
+const CA_GRADE={7:'#2f6bf0',8:'#7c4ae8',9:'#c02c8f',10:'#f0a81b',11:'#087a86',12:'#17835a'};
+const caTint=c=>{const g=parseInt(c,10);if(!g)return'--c:var(--primary);--on:var(--on-primary)';return`--c:${CA_GRADE[g]};--on:${g===10?'#2b1d00':'#fff'}`};
 /* on a weekend the coming week is the one people want */
 const caFirst=t=>weekStart(dow(t)%6?t:addDays(t,2));
 function caGrid(){
- const c=S.ca,now=c.today,cls=UI.caClass||CA_CLASSES[0],cur=caFirst(now),old=c.entries.length?weekStart(c.entries[0].date):cur,min=old<cur?old:cur,week=UI.caWeek>min?UI.caWeek:UI.caWeek?min:cur,days=[0,1,2,3,4].map(i=>addDays(week,i));
+ const c=S.ca,now=c.today,cls=UI.caClass||'All',all=cls==='All',cur=caFirst(now),old=c.entries.length?weekStart(c.entries[0].date):cur,min=old<cur?old:cur,week=UI.caWeek>min?UI.caWeek:UI.caWeek?min:cur,days=[0,1,2,3,4].map(i=>addDays(week,i));
  const at=(d,p)=>c.entries.find(e=>e.cls===cls&&e.date===d&&e.period===p);
  const cell=(d,p)=>{const e=at(d,p),where=`${fmt(d)}, period ${p}`;
   if(d<now)return e?`<div class="caslot booked past ${e.type==='Quiz'?'quiz':''}"><b>${e.type==='Quiz'?'Quiz':'CA'}</b><span>${esc(caShort(e.subject))}</span><span class="small">${esc(e.teacher)}</span></div>`:'<div class="caslot past"></div>';
   if(e)return`<button class="caslot booked ${e.type==='Quiz'?'quiz':''}" data-act="caedit" data-id="${esc(e.id)}" aria-label="Change ${esc(e.type)} ${esc(e.subject)}, ${where}"><b>${e.type==='Quiz'?'Quiz':'CA'}</b><span>${esc(caShort(e.subject))}</span><span class="small">${esc(e.teacher)}</span></button>`;
   return`<button class="caslot" data-act="caadd" data-id="${d}_${p}_${cls}" aria-label="Book ${where}">${ic('plus')}</button>`};
- return card('Book a period',`<div class="row wrap"><select class="caclass" data-ca="class" aria-label="Class">${CA_CLASSES.map(x=>`<option value="${x}" ${x===cls?'selected':''}>Class ${x}</option>`).join('')}</select><span class="grow"></span><button class="btn" data-act="caweek" data-id="${addDays(week,-7)}" ${week<=min?'disabled':''} aria-label="Previous week">‹</button><b>${fmt(days[0])} – ${fmt(days[4])}</b><button class="btn" data-act="caweek" data-id="${addDays(week,7)}" aria-label="Next week">›</button>${week!==cur?`<button class="btn" data-act="caweek" data-id="${cur}">This week</button>`:''}</div>
- <div class="xscroll" style="margin-top:10px"><table class="cagrid"><thead><tr><th></th>${days.map(d=>`<th>${fmt(d)}</th>`).join('')}</tr></thead><tbody>${[1,2,3,4,5,6,7,8,9].map(p=>`<tr><th>P${p}</th>${days.map(d=>`<td>${cell(d,p)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+ /* every class at once: what is booked each day; a class is opened to book its periods */
+ const chip=(e,past)=>{const inner=`<b>P${e.period} ${e.type==='Quiz'?'Quiz':'CA'}</b><span>${esc(caShort(e.subject))}</span><span class="small">${esc(e.teacher)}</span>`,kind=`caslot booked ${e.type==='Quiz'?'quiz':''}`;
+  return past?`<div class="${kind} past">${inner}</div>`:`<button class="${kind}" data-act="caedit" data-id="${esc(e.id)}" aria-label="Change ${esc(e.type)} ${esc(e.subject)}, class ${esc(e.cls)}, ${fmt(e.date)}, period ${e.period}">${inner}</button>`};
+ const dayCell=(d,x)=>{const list=c.entries.filter(e=>e.cls===x&&e.date===d).sort((a,b)=>a.period-b.period);
+  if(list.length)return list.map(e=>chip(e,d<now)).join('');
+  return d<now?'<div class="caslot past"></div>':`<button class="caslot" data-act="caclass" data-id="${x}" aria-label="Book class ${x}">${ic('plus')}</button>`};
+ const rows=all?CA_CLASSES.map(x=>`<tr style="${caTint(x)}"><th><button class="cacls on" data-act="caclass" data-id="${x}" aria-label="Open class ${x}">${x}</button></th>${days.map(d=>`<td>${dayCell(d,x)}</td>`).join('')}</tr>`)
+  :[1,2,3,4,5,6,7,8,9].map(p=>`<tr><th>P${p}</th>${days.map(d=>`<td>${cell(d,p)}</td>`).join('')}</tr>`);
+ return card(all?'All classes':'Book a period',`<div class="caclasses" role="group" aria-label="Class">${['All',...CA_CLASSES].map(x=>`<button class="cacls ${x===cls?'on':''}" style="${caTint(x)}" data-act="caclass" data-id="${x}" aria-pressed="${x===cls}">${x}</button>`).join('')}</div><div class="row wrap" style="margin-top:12px"><span class="grow"></span><button class="btn" data-act="caweek" data-id="${addDays(week,-7)}" ${week<=min?'disabled':''} aria-label="Previous week">‹</button><b>${fmt(days[0])} – ${fmt(days[4])}</b><button class="btn" data-act="caweek" data-id="${addDays(week,7)}" aria-label="Next week">›</button>${week!==cur?`<button class="btn" data-act="caweek" data-id="${cur}">This week</button>`:''}</div>
+ <div class="xscroll" style="margin-top:6px"><table class="cagrid ${all?'all':''}" style="${caTint(cls)}"><thead><tr><th></th>${days.map(d=>`<th class="${d===now?'today':''}">${fmt(d)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>${all?'<p class="small muted">Tap a class, or a plus, to see its periods and book one.</p>':''}`);
 }
 V.ca=()=>{
  const c=S.ca,title=head('CA Schedule','Common Assessments and quizzes. Students see your changes on the CA page straight away.',c?`<div class="row wrap"><a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${ic('arrow-square-out')} Student page</a><button class="btn" data-act="reload" data-id="ca">Refresh</button></div>`:'');
@@ -41,6 +52,7 @@ function caModal(m,form){
 const caSend=async(method,path,body)=>{try{S.ca=(await api(method,'/ca/'+path,body)).ca}catch(e){S.ca=null;throw e}};
 const caActions={
  caweek(w){UI.caWeek=w},
+ caclass(c){UI.caClass=c},
  caadd(slot){UI.modal={type:'ca',slot}},
  caedit(id){UI.modal={type:'ca',slot:id,id}},
  cadel(id){confirmBox('Delete this booking?','It disappears from the student page.','Delete booking',async()=>{await caSend('DELETE','entries/'+id);toast('Booking deleted')})},
@@ -49,4 +61,3 @@ const caActions={
 const caForms={
  async ca(d){const m=UI.modal;await caSend(m.id?'PUT':'POST','entries'+(m.id?'/'+m.id:''),m.id?d:{...d,date:m.slot.split('_')[0],period:+m.slot.split('_')[1],cls:m.slot.split('_')[2]});UI.modal=null;toast(m.id?'Booking updated':'Booking saved')}
 };
-document.addEventListener('change',e=>{if(e.target.dataset.ca==='class'){UI.caClass=e.target.value;render()}});
