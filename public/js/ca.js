@@ -6,7 +6,7 @@ const CA_SUBJECTS=[
  ['Cambridge IGCSE',['Mathematics','English as a Second Language','Physics','Biology','Chemistry','Business'].map(x=>'Cambridge IGCSE '+x)],
  ['Cambridge AS/A Level',['Mathematics','English as a Second Language','Physics','Biology','Chemistry'].map(x=>'Cambridge AS/A Level '+x)],
  ['National and local subjects',['Bahasa Arab','Bahasa Indonesia','Bahasa Sunda','Bahasa Turki','Ekonomi','ICT','Musik','Pendidikan Jasmani, Kesehatan dan Olahraga','Pendidikan Agama Islam','Pendidikan Kewarganegaraan (PKn)','Sejarah','Seni Budaya','Sosiologi']]];
-const caShort=s=>s.replace('Cambridge Lower Secondary','LS').replace('Cambridge IGCSE','IGCSE').replace('Cambridge AS/A Level','AS/A').replace('as a Second Language','ESL');
+const caShort=s=>s.replace('Pendidikan Jasmani, Kesehatan dan Olahraga','PJOK').replace('Pendidikan Agama Islam','PAI').replace('Pendidikan Kewarganegaraan (PKn)','PKn').replace('Cambridge Lower Secondary','LS').replace('Cambridge IGCSE','IGCSE').replace('Cambridge AS/A Level','AS/A').replace('as a Second Language','ESL');
 /* one colour per grade, the same as on the student page; grade 10's yellow needs dark text */
 const CA_GRADE={7:'#2f6bf0',8:'#7c4ae8',9:'#c02c8f',10:'#f0a81b',11:'#087a86',12:'#17835a'};
 const caTint=c=>{const g=parseInt(c,10);if(!g)return'--c:var(--primary);--on:var(--on-primary)';return`--c:${CA_GRADE[g]};--on:${g===10?'#2b1d00':'#fff'}`};
@@ -16,12 +16,12 @@ function caGrid(){
  const c=S.ca,now=c.today,cls=UI.caClass||'All',all=cls==='All',cur=caFirst(now),old=c.entries.length?weekStart(c.entries[0].date):cur,min=old<cur?old:cur,week=UI.caWeek>min?UI.caWeek:UI.caWeek?min:cur,days=[0,1,2,3,4].map(i=>addDays(week,i));
  const at=(d,p)=>c.entries.find(e=>e.cls===cls&&e.date===d&&e.period===p);
  const cell=(d,p)=>{const e=at(d,p),where=`${fmt(d)}, period ${p}`;
-  if(d<now)return e?`<div class="caslot booked past ${e.type==='Quiz'?'quiz':''}"><b>${e.type==='Quiz'?'Quiz':'CA'}</b><span>${esc(caShort(e.subject))}</span><span class="small">${esc(e.teacher)}</span></div>`:'<div class="caslot past"></div>';
-  if(e)return`<button class="caslot booked ${e.type==='Quiz'?'quiz':''}" data-act="caedit" data-id="${esc(e.id)}" aria-label="Change ${esc(e.type)} ${esc(e.subject)}, ${where}"><b>${e.type==='Quiz'?'Quiz':'CA'}</b><span>${esc(caShort(e.subject))}</span><span class="small">${esc(e.teacher)}</span></button>`;
+  if(d<now)return e?`<div class="caslot booked past ${e.type==='Quiz'?'quiz':''}" title="${esc(e.subject)}, ${esc(e.teacher)}"><b>${e.type==='Quiz'?'Quiz':'CA'}</b><span>${esc(caShort(e.subject))}</span><span class="small">${esc(e.teacher)}</span></div>`:'<div class="caslot past"></div>';
+  if(e)return`<button class="caslot booked ${e.type==='Quiz'?'quiz':''}" data-act="caedit" data-id="${esc(e.id)}" title="${esc(e.subject)}, ${esc(e.teacher)}" aria-label="Change ${esc(e.type)} ${esc(e.subject)}, ${where}"><b>${e.type==='Quiz'?'Quiz':'CA'}</b><span>${esc(caShort(e.subject))}</span><span class="small">${esc(e.teacher)}</span></button>`;
   return`<button class="caslot" data-act="caadd" data-id="${d}_${p}_${cls}" aria-label="Book ${where}">${ic('plus')}</button>`};
  /* every class at once: what is booked each day; a class is opened to book its periods */
  const chip=(e,past)=>{const inner=`<b>P${e.period} ${e.type==='Quiz'?'Quiz':'CA'}</b><span>${esc(caShort(e.subject))}</span><span class="small">${esc(e.teacher)}</span>`,kind=`caslot booked ${e.type==='Quiz'?'quiz':''}`;
-  return past?`<div class="${kind} past">${inner}</div>`:`<button class="${kind}" data-act="caedit" data-id="${esc(e.id)}" aria-label="Change ${esc(e.type)} ${esc(e.subject)}, class ${esc(e.cls)}, ${fmt(e.date)}, period ${e.period}">${inner}</button>`};
+  return past?`<div class="${kind} past" title="${esc(e.subject)}, ${esc(e.teacher)}">${inner}</div>`:`<button class="${kind}" data-act="caedit" data-id="${esc(e.id)}" title="${esc(e.subject)}, ${esc(e.teacher)}" aria-label="Change ${esc(e.type)} ${esc(e.subject)}, class ${esc(e.cls)}, ${fmt(e.date)}, period ${e.period}">${inner}</button>`};
  const dayCell=(d,x)=>{const list=c.entries.filter(e=>e.cls===x&&e.date===d).sort((a,b)=>a.period-b.period);
   if(list.length)return list.map(e=>chip(e,d<now)).join('');
   return d<now?'<div class="caslot past"></div>':`<button class="caslot" data-act="caclass" data-id="${x}" aria-label="Book class ${x}">${ic('plus')}</button>`};
