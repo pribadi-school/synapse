@@ -16,7 +16,7 @@ async function visibleTasks(ctx) {
 }
 
 const SLICES = {
-  async me({ db, user }) { const photo = (await one(db, 'SELECT version FROM user_photos WHERE user_id = ?', [user.id]))?.version || 0; return { photo, id: user.id, name: user.name, email: user.email, title: user.title, role: user.role, admin: !!user.is_admin, color: user.color, picture: user.picture }; },
+  async me({ db, user }) { const photo = (await one(db, 'SELECT version FROM user_photos WHERE user_id = ?', [user.id]))?.version || 0; return { photo, id: user.id, name: user.name, email: user.email, title: user.title, role: user.role, level: user.level || '', admin: !!user.is_admin, color: user.color, picture: user.picture }; },
   async perms(ctx) { const o = await ctx.org(); return { leader: o.leader, manage: o.canManage, configure: o.canConfigure, scope: o.scope.map(u => u.id), team: [...o.team] }; },
   // Names of the people this person works with, not a full staff directory.
   async users(ctx) {

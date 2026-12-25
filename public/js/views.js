@@ -206,6 +206,16 @@ V.garden=()=>{
  return head('Personal Garden','It grows from your own goals. Nothing wilts when you miss a day.')+card('Your belimbing garden',svg)+`<div class="grid">${card('Today’s plant',`<div style="display:grid;place-items:center">${plant(h)}</div><p class="muted small">Daily habits, ${Math.round(h*100)}%.</p>`)}${card('What has grown',`<div class="list"><div>Belimbing tree<b style="margin-left:auto">${streak} day streak</b></div><div>Flowers from reading<b style="margin-left:auto">${flowers}</b></div><div>Shrubs from tasks<b style="margin-left:auto">${shrubs}</b></div></div>`)}</div>`;
 };
 V.assistant=()=>head('Synapse Assistant','Answers from your own Synapse data with simple rules, not an AI model.')+card('Conversation',`<div class="stack" style="min-height:220px">${UI.chat.map(([w,x],i)=>`<div class="bubble ${w}" data-key="c${i}">${esc(x)}</div>`).join('')||'<div class="bubble">Ask me about your day, your mail or your deadlines.</div>'}</div><div class="row wrap" style="margin:12px 0">${['What should I focus on today?','Summarize my unread emails','Remind me about upcoming deadlines',...(canManage()?['Which divisions need support?','Which tasks are awaiting approval?']:[])].map(q=>`<button class="btn" data-act="ask" data-id="${q}">${q}</button>`).join('')}</div><form class="row" data-form="ask"><input id="ask-q" name="q" placeholder="Type a question" required><button class="btn pri">Ask</button></form>`);
+V.profile=()=>{
+ const u=me(),units=unitsOf(u.id).map(x=>x.name),level={sd:'SD',smpsma:'SMP–SMA'}[u.level]||'All levels';
+ const rows=[['Name',u.name],['School email',u.email],['Job title',u.title],['Role',ROLES[u.role]||u.role],['Level',level],['Division',units.join(', ')]].filter(x=>x[1]);
+ return head('My Profile','Your school details. Ask the Synapse administrator to correct anything.')+
+ card('Profile picture',`<div class="stack" style="align-items:center;text-align:center">${avatar(u.id,112)}<div><b style="font-size:18px">${esc(u.name)}</b><br><span class="small muted">${esc(u.title||ROLES[u.role]||'')}</span></div>
+  <div class="row wrap" style="justify-content:center"><label class="btn pri">${ic('camera')} ${u.photo?'Change picture':'Add picture'}<input type="file" id="mypic" accept="image/*" data-file="photo" class="vh"></label>${u.photo?'<button class="btn ghost" data-act="delphoto">Remove</button>':''}</div>
+  <p class="small muted">Shown to colleagues you work with and on your member card.</p></div>`)+
+ card('Details',`<dl class="profile">${rows.map(([k,v])=>`<div><dt class="small muted">${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`)+
+ `<div class="row wrap"><button class="btn" data-act="nav" data-id="card">${ic('identification-card')} My member card</button></div>`;
+};
 V.settings=()=>{
  const p=prefs(),c=colors();
  return head('Settings & Appearance',`These preferences belong to ${esc(me().name)} only.`)+

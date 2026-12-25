@@ -313,3 +313,10 @@ div.f>.small{display:block;font-weight:400}
  .brpage .brtile{display:grid;grid-template-columns:44px 1fr;column-gap:12px;row-gap:2px;align-items:center;padding:14px 16px}
  .brpage .brtile i{grid-row:span 2;font-size:30px;justify-self:center}
 }
+
+/* my profile */
+.page[data-key="profile"]>.card,.page[data-key="profile"]>.head{width:100%;max-width:640px;margin-inline:auto}
+.page[data-key="profile"]>.row{width:100%;max-width:640px;margin-inline:auto}
+.profile{margin:0}.profile>div{padding:10px 0;border-bottom:1px solid var(--line)}.profile>div:last-child{border-bottom:0}
+.profile dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+

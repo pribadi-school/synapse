@@ -33,7 +33,7 @@ function shell(){
  const head=`<header class="top"><button class="ib" data-act="mini" aria-label="Collapse sidebar">${ic('sidebar-simple')}</button>
  <button class="capbtn" data-act="nav" data-id="capture">${ic('lightning')}<span class="cap-l">Capture a task, meeting or reminder…</span></button><span class="grow"></span>
  ${musicButton()}<div class="bellwrap" data-key="bell"><button class="ib" data-act="bell" aria-label="Notifications" aria-expanded="${!!UI.bell}">${ic('bell')}${unread?'<span class="dot"></span>':''}</button>${UI.bell?bellPop(unread):''}</div>
- <div class="account" data-key="account"><button class="who row" data-act="account" aria-label="Account" aria-expanded="${!!UI.account}">${avatar(S.me.id,24)}<span class="lbl">${esc(first(me()))}</span></button>${UI.account?`<div class="pop" data-key="account-pop"><div class="acct"><b>${esc(me().name)}</b><br><span class="small muted">${esc(me().email)}</span></div><button data-act="nav" data-id="settings">${ic('gear-six')} Settings and appearance</button><button data-act="signout">${ic('sign-out')} Sign out</button></div>`:''}</div></header>`;
+ <div class="account" data-key="account"><button class="who row" data-act="account" aria-label="Account" aria-expanded="${!!UI.account}">${avatar(S.me.id,24)}<span class="lbl">${esc(first(me()))}</span></button>${UI.account?`<div class="pop" data-key="account-pop"><div class="acct"><b>${esc(me().name)}</b><br><span class="small muted">${esc(me().email)}</span></div><button data-act="nav" data-id="profile">${ic('user-circle')} See my profile</button><button data-act="nav" data-id="settings">${ic('gear-six')} Settings and appearance</button><button data-act="signout">${ic('sign-out')} Sign out</button></div>`:''}</div></header>`;
  return`<div class="app ${p.mini?'mini':''} ${UI.open?'open':''}">
  <nav class="side" aria-label="Main"><div class="brand"><span class="mark"><img src="/img/logo.svg" alt=""></span><span class="lbl"><b>Pribadi Synapse</b><br><span class="small muted">Pribadi Depok School</span></span></div>
  ${canManage()?`<div class="switch ${mg?'mgmt':''}"><span></span><button class="${mg?'':'on'}" data-act="ws" data-id="personal">Personal</button><button class="${mg?'on':''}" data-act="ws" data-id="management">Management</button></div>`:''}
@@ -67,7 +67,7 @@ function render(){
  const page=UI.view,changed=page!==lastPage;
  updateSky();patch($('#root'),shell());patch($('#dock'),dock());patch($('#layer'),drawer()+modal());
  if(changed){if(lastPage&&location.hash.slice(1)!==(page==='overview'?'':page))history[history.state?.layer?'replaceState':'pushState'](null,'',page==='overview'?'/':'#'+page);
-  if(lastPage&&!still())$('#scroll .page')?.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE});lastPage=page;$('#scroll').scrollTop=0;document.title=(NAV.concat(MNAV,ANAV).flatMap(g=>g[1]).find(x=>x[0]===page)?.[1]||'Synapse')+' | Pribadi Synapse'}
+  if(lastPage&&!still())$('#scroll .page')?.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE});lastPage=page;$('#scroll').scrollTop=0;document.title=(NAV.concat(MNAV,ANAV).flatMap(g=>g[1]).find(x=>x[0]===page)?.[1]||(page==='profile'?'My Profile':0)||'Synapse')+' | Pribadi Synapse'}
  document.querySelectorAll('.picker .count').forEach(n=>countPicked(n.closest('.picker')));
  need();
  br3dSync();
