@@ -331,3 +331,14 @@ div.f>.small{display:block;font-weight:400}
 .fbitem{padding:12px 0;border-bottom:1px solid var(--line)}.fbitem:last-child{border-bottom:0}
 .fbitem p{margin:8px 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
 
+
+/* Class Focus: one column for the grade buttons, so every class box lines up. */
+.fc-form{gap:18px}
+.fc-grades{display:flex;flex-direction:column;gap:10px}
+.fc-grade{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:start;gap:12px}
+.fc-grade>.btn{width:100%;min-height:44px;justify-content:center;padding-inline:0}
+.fc-chips{display:grid;grid-template-columns:repeat(3,minmax(0,100px));gap:10px}
+.fc-chips>label{min-width:0;min-height:44px;margin:0;padding:8px 12px;gap:9px;border:1px solid var(--line);border-radius:14px;background:rgb(128 128 128/.07)}
+.fc-modes>.row{padding:12px 0;gap:8px}
+.fc-modes .fc-name{padding-inline:0;min-height:36px;background:none}
+@media(max-width:600px){.fc-grade{grid-template-columns:82px minmax(0,1fr);gap:10px}.fc-chips{gap:6px}.fc-chips>label{padding:8px;gap:6px}}
