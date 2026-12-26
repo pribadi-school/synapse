@@ -1,6 +1,6 @@
 # URL Whitelist: connect Synapse to Google Admin
 
-Synapse keeps the list of websites students may open, and sends it to Google's Chrome settings for **one org unit**. The whitelist only changes the *allowed* sites of that unit; the blocked list and every other setting stay as they are. Per-class rules for a set time are [Class Scenes](SCENES.md).
+Synapse keeps the list of websites students may open, and sends it to Google's Chrome settings for **one org unit**. The whitelist only changes the *allowed* sites of that unit; the blocked list and every other setting stay as they are. Per-class rules for a set time are [Class Focus](FOCUS.md).
 
 You need a Google Workspace **super administrator** for these steps. They are done once.
 

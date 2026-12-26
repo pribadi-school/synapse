@@ -1,6 +1,6 @@
 'use strict';
-/* Class scenes: for a set time, one class's Chromebooks follow different website rules. A scene is written to the
-   class's own org unit at Google; ending it tells that unit to inherit the school's rules again. */
+/* Class Focus: for a set time, one class's Chromebooks follow different website rules. A mode (called a scene in the
+   code and database) is written to the class's own org unit at Google; ending it tells that unit to inherit the school's rules again. */
 const { rows, one, turns, newId } = require('./db');
 const { ApiError, str, int, pick } = require('./check');
 const { seal, open } = require('./crypto');
@@ -21,7 +21,7 @@ const inside = (entry, sites) => {
 function lists(mode, sites, usual) {
   if (mode === 'allow') return { allow: sites, block: ['*', ...usual.block.filter(b => b !== '*' && inside(b, sites))] };
   const block = [...new Set([...usual.block, ...sites])];
-  if (block.length > MAX) bad('This class already blocks 1,000 sites, the most Google allows. Use an “only these sites” scene.');
+  if (block.length > MAX) bad('This class already blocks 1,000 sites, the most Google allows. Use an “only these sites” mode.');
   return { allow: usual.allow.filter(a => !inside(a, sites)), block };
 }
 
@@ -99,7 +99,7 @@ function createScenes(config, pool) {
   }
 
   function mount(r, { audit }) {
-    const user = (req, res, next) => { if (!canUse(req.user)) throw new ApiError(403, 'Only teachers and school leadership can use class scenes'); next(); };
+    const user = (req, res, next) => { if (!canUse(req.user)) throw new ApiError(403, 'Only teachers and school leadership can use Class Focus'); next(); };
     const chosen = body => { const ids = [...new Set(Array.isArray(body.classes) ? body.classes.map(String) : [])]; if (!ids.length) bad('Choose at least one class'); if (ids.length > 60) bad('Choose fewer classes'); return ids; };
     // Four classes at a time: quick, without flooding Google.
     async function each(items, work) {
@@ -117,7 +117,7 @@ function createScenes(config, pool) {
     r.post('/scenes/start', user, async (req, res) => {
       const ids = chosen(req.body), minutes = int(req.body.minutes, 'Time in minutes', 5, 600);
       const scene = await one(pool, 'SELECT * FROM scenes WHERE id = ?', [String(req.body.scene || '')]);
-      if (!usable(req.user, scene)) bad('Choose a scene');
+      if (!usable(req.user, scene)) bad('Choose a mode');
       const result = await locked(async () => {
         const list = await classes() || bad('Google is not connected yet');
         const picked = ids.map(id => list.find(c => c.id === id) || bad('Choose classes from the list'));
@@ -125,7 +125,7 @@ function createScenes(config, pool) {
         const now = Date.now(), row = { scene: scene.name, ends_at: now + minutes * 60000, started_at: now, by_name: req.user.name };
         return each(picked, c => put(c, scene, row, usualRules));
       });
-      if (result.done.length) await audit(req, 'scene.start', `${scene.name}, ${minutes} min: ${result.done.join(', ')}`);
+      if (result.done.length) await audit(req, 'focus.start', `${scene.name}, ${minutes} min: ${result.done.join(', ')}`);
       res.json({ ...result, ...await view(req) });
     });
 
@@ -138,34 +138,34 @@ function createScenes(config, pool) {
           catch (e) { await rows(pool, 'UPDATE class_scenes SET ends_at = 0 WHERE org_unit_id = ?', [c.id]); throw e; }
         });
       });
-      if (result.done.length) await audit(req, 'scene.stop', result.done.join(', '));
+      if (result.done.length) await audit(req, 'focus.stop', result.done.join(', '));
       res.json({ ...result, ...await view(req) });
     });
 
     const mine = async (req, id) => {
       const s = await one(pool, 'SELECT * FROM scenes WHERE id = ?', [String(id)]);
-      if (!s) throw new ApiError(404, 'That scene no longer exists');
-      if (!editable(req.user, s)) throw new ApiError(403, s.owner_id ? 'That is another teacher’s scene' : 'Only an administrator changes the school’s scenes');
+      if (!s) throw new ApiError(404, 'That mode no longer exists');
+      if (!editable(req.user, s)) throw new ApiError(403, s.owner_id ? 'That is another teacher’s mode' : 'Only an administrator changes the school’s modes');
       return s;
     };
     r.post('/scenes/save', user, async (req, res) => {
       const b = req.body, name = str(b.name, 'Name', 40), mode = pick(b.mode, 'Type', ['allow', 'block']);
       const sites = [...new Set(sitesOf(str(b.sites, 'Websites', 8000)).map(host))];
       if (!sites.length) bad('Type at least one website');
-      if (sites.length > MAX_SITES) bad(`A scene holds at most ${MAX_SITES} websites`);
+      if (sites.length > MAX_SITES) bad(`A mode holds at most ${MAX_SITES} websites`);
       if (b.id) await rows(pool, 'UPDATE scenes SET name = ?, mode = ?, sites = ? WHERE id = ?', [name, mode, sites.join(' '), (await mine(req, b.id)).id]);
       else {
         const owner = b.school && req.user.is_admin ? null : req.user.id;
-        if (owner && (await one(pool, 'SELECT COUNT(*) AS n FROM scenes WHERE owner_id = ?', [owner])).n >= 30) bad('You have 30 scenes already. Delete one first.');
+        if (owner && (await one(pool, 'SELECT COUNT(*) AS n FROM scenes WHERE owner_id = ?', [owner])).n >= 30) bad('You have 30 modes already. Delete one first.');
         await rows(pool, 'INSERT INTO scenes (id, name, mode, sites, owner_id) VALUES (?,?,?,?,?)', [newId(), name, mode, sites.join(' '), owner]);
       }
-      await audit(req, 'scene.save', `${name} (${mode}): ${sites.join(' ')}`);
+      await audit(req, 'focus.save', `${name} (${mode}): ${sites.join(' ')}`);
       res.json(await view(req));
     });
     r.post('/scenes/delete', user, async (req, res) => {
       const s = await mine(req, req.body.id);
       await rows(pool, 'DELETE FROM scenes WHERE id = ?', [s.id]);
-      await audit(req, 'scene.delete', s.name);
+      await audit(req, 'focus.delete', s.name);
       res.json(await view(req));
     });
   }

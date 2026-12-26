@@ -59,7 +59,7 @@ function need(){
  if(linked('tasks')&&v==='tasks')want('gtasks');
  if(S.me.admin&&v.startsWith('a_'))want('admin');
  if(v==='whitelist'&&canWhitelist())want('whitelist');
- if(v==='scenes'&&canWhitelist())want('scenes');
+ if(v==='focus'&&canWhitelist())want('scenes');
  if(v==='ca'&&canCa())want('ca');
  if(v==='feedback')want('feedback');
  if(v==='reading'){want('library');if(!UI.room)want('rooms')}
