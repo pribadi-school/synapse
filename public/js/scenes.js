@@ -45,8 +45,8 @@ const sceneActions={
 const sceneForms={
  async scstart(d,f){
   const classes=chosenFrom(d,'c');if(!classes.length)return toast('Tick at least one class');
-  toast('Sending to Google…');const j=await scSend('start',{classes,scene:d.scene,minutes:+d.minutes});
-  if(j.done.length){toast('Started for '+j.done.join(', '));f.reset()}
+  toast('Preparing…');const j=await scSend('start',{classes,scene:d.scene,minutes:+d.minutes});
+  if(j.done.length){toast('Activated for '+j.done.join(', '));f.reset()}
  },
  async scsave(d){S.scenes=(await api('POST','/scenes/save',{id:UI.modal.id,name:d.name,mode:d.mode,sites:d.sites,school:!!d.school})).scenes;UI.modal=null;toast('Mode saved')}
 };
