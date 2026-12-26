@@ -10,8 +10,8 @@ Class Focus gives one or more classes different website rules for a set time, us
 ## Modes
 
 - **Normal** (no mode running): the class follows the rules it inherits from its year unit, as before.
-- **Only these websites:** everything else is blocked. The school's **EASE** mode is this kind.
-- **The usual rules, without these websites:** not possible for a class that already blocks 1,000 sites (Google's limit).
+- **Whitelist:** only these websites open; everything else is blocked. The school's **EASE** mode is this kind.
+- **Blacklist:** the usual rules, without these websites. It is not possible for a class that already blocks 1,000 sites (Google's limit).
 
 School modes are changed by administrators. Teachers make their own, which only they see.
 

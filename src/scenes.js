@@ -21,7 +21,7 @@ const inside = (entry, sites) => {
 function lists(mode, sites, usual) {
   if (mode === 'allow') return { allow: sites, block: ['*', ...usual.block.filter(b => b !== '*' && inside(b, sites))] };
   const block = [...new Set([...usual.block, ...sites])];
-  if (block.length > MAX) bad('This class already blocks 1,000 sites, the most Google allows. Use an “only these sites” mode.');
+  if (block.length > MAX) bad('This class already blocks 1,000 sites, the most Google allows. Use a whitelist mode.');
   return { allow: usual.allow.filter(a => !inside(a, sites)), block };
 }
 

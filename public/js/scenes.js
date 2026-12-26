@@ -1,6 +1,6 @@
 /* Class Focus: for a set time, one class's Chromebooks follow different website rules. */
 const clockAt=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-const scSummary=s=>(s.mode==='allow'?'Only ':'Usual rules, without ')+s.sites.join(', ');
+const scSummary=s=>(s.mode==='allow'?'Whitelist: ':'Blacklist: ')+s.sites.join(', ');
 function scNow(on){
  return`<div class="list">${on.map(c=>{const r=c.running,left=r.until>Date.now();return`<div class="row wrap" data-key="on-${c.id}"><b style="min-width:42px">${esc(c.name)}</b><span class="grow">${esc(r.scene)}<br><span class="small muted">${left?`${clockAt(r.since)} to ${clockAt(r.until)}`:'Ending…'} · ${esc(r.by)}</span></span><button class="btn" data-act="scend" data-id="${c.id}">End now</button></div>`}).join('')}</div>`;
 }
@@ -24,7 +24,7 @@ V.focus=()=>{
 };
 function sceneModal(m,form){
  const s=S.scenes?.list.find(x=>x.id===m.id),mode=s?.mode||'allow';
- return{title:s?'Edit mode':'New mode',body:form('scsave',`<label class="f">Name<input id="sc-n" name="name" maxlength="40" value="${esc(s?.name||'')}" required></label><label class="f">What students can open<select id="sc-m" name="mode" data-v="${mode}">${opt([['allow','Only these websites'],['block','The usual rules, without these websites']],mode)}</select></label><label class="f">Websites, one on each line<textarea id="sc-w" name="sites" rows="6" required autocapitalize="none" placeholder="latihan.id">${esc((s?.sites||[]).join('\n'))}</textarea></label>${!s&&S.scenes?.admin?'<label class="row"><input type="checkbox" id="sc-school" name="school"> School mode: every teacher can use it</label>':''}`,'Save mode')};
+ return{title:s?'Edit mode':'New mode',body:form('scsave',`<label class="f">Name<input id="sc-n" name="name" maxlength="40" value="${esc(s?.name||'')}" required></label><label class="f">Mode type<select id="sc-m" name="mode" data-v="${mode}">${opt([['allow','Whitelist: only these websites open'],['block','Blacklist: these websites are blocked']],mode)}</select></label><label class="f">Websites, one on each line<textarea id="sc-w" name="sites" rows="6" required autocapitalize="none" placeholder="latihan.id">${esc((s?.sites||[]).join('\n'))}</textarea></label>${!s&&S.scenes?.admin?'<label class="row"><input type="checkbox" id="sc-school" name="school"> School mode: every teacher can use it</label>':''}`,'Save mode')};
 }
 // Starting and ending answer class by class; anything Google or the class refused is shown in full.
 async function scSend(path,body){
@@ -32,7 +32,7 @@ async function scSend(path,body){
  if(j.failed?.length)UI.modal={type:'info',title:j.done.length?'Some classes did not change':'Nothing changed',text:(j.done.length?'Done: '+j.done.join(', ')+'\n':'')+j.failed.map(f=>f.name+': '+f.error).join('\n')};
  return j;
 }
-const scEnd=async classes=>{toast('Ending…');const j=await scSend('stop',{classes});if(j.done.length)toast(j.done.join(', ')+' back to the usual rules')};
+const scEnd=async classes=>{toast('Preparing…');const j=await scSend('stop',{classes});if(j.done.length)toast('Deactivated for '+j.done.join(', '))};
 const sceneActions={
  scopen(id){UI.scopen=UI.scopen===id?null:id},
  scgrade(grade,el){const boxes=[...el.closest('form').querySelectorAll(`input[data-grade="${grade}"]`)],on=!boxes.every(b=>b.checked);boxes.forEach(b=>b.checked=on)},
