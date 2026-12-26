@@ -332,13 +332,34 @@ div.f>.small{display:block;font-weight:400}
 .fbitem p{margin:8px 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 
-/* Class Focus: one column for the grade buttons, so every class box lines up. */
-.fc-form{gap:18px}
-.fc-grades{display:flex;flex-direction:column;gap:10px}
-.fc-grade{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:start;gap:12px}
-.fc-grade>.btn{width:100%;min-height:44px;justify-content:center;padding-inline:0}
-.fc-chips{display:grid;grid-template-columns:repeat(3,minmax(0,100px));gap:10px}
-.fc-chips>label{min-width:0;min-height:44px;margin:0;padding:8px 12px;gap:9px;border:1px solid var(--line);border-radius:14px;background:rgb(128 128 128/.07)}
-.fc-modes>.row{padding:12px 0;gap:8px}
-.fc-modes .fc-name{padding-inline:0;min-height:36px;background:none}
-@media(max-width:600px){.fc-grade{grid-template-columns:82px minmax(0,1fr);gap:10px}.fc-chips{gap:6px}.fc-chips>label{padding:8px;gap:6px}}
+/* Class Focus: each grade is a raised panel, each class a key that lifts on hover and fills with colour when chosen. */
+.fc-form{gap:22px;margin-top:6px}
+.fc-grades{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));gap:16px}
+.fc-grade{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:20px;border:1px solid color-mix(in srgb,var(--ink) 7%,transparent);
+ background:linear-gradient(165deg,var(--surface),color-mix(in srgb,var(--primary) 7%,var(--surface)));
+ box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 1px 2px rgb(20 20 50/.08),0 16px 28px -20px rgb(20 20 50/.45)}
+.fc-grade>.btn{align-self:flex-start;min-height:34px;padding:6px 16px;background:color-mix(in srgb,var(--primary) 16%,var(--surface));box-shadow:inset 0 1px 0 rgb(255 255 255/.45),0 4px 10px -6px var(--primary)}
+.fc-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.fc-chips>label{justify-content:center;min-width:0;min-height:56px;margin:0;padding:8px;gap:8px;border-radius:16px;font-weight:700;cursor:pointer;
+ border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--ink) 5%,var(--surface)));
+ box-shadow:inset 0 1px 0 rgb(255 255 255/.55),0 3px 0 rgb(20 20 50/.14),0 10px 16px -10px rgb(20 20 50/.45);
+ transition:transform .18s var(--ease),box-shadow .18s,background .18s}
+.fc-chips>label:hover{transform:translateY(-2px)}
+.fc-chips>label:active{transform:translateY(2px);box-shadow:inset 0 2px 5px rgb(20 20 50/.18)}
+.fc-chips>label:has(:checked){transform:translateY(1px);color:var(--on-primary);border-color:transparent;
+ background:linear-gradient(160deg,color-mix(in srgb,var(--primary) 82%,#fff),var(--primary));box-shadow:inset 0 2px 4px rgb(0 0 0/.16),0 10px 18px -10px var(--primary)}
+.fc-chips>label:has(:checked) input{accent-color:var(--surface);border-color:var(--on-primary)}
+.fc-pick{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;max-width:640px}
+.fc-pick select,.fc-pick input{min-height:48px;border-radius:14px;box-shadow:inset 0 2px 5px rgb(20 20 50/.12),0 1px 0 rgb(255 255 255/.5)}
+.fc-foot{gap:14px;padding-top:16px;border-top:1px solid var(--line)}
+.fc-foot>.btn{min-height:48px;padding:12px 34px;font-size:15px;background:linear-gradient(160deg,color-mix(in srgb,var(--primary) 80%,#fff),var(--primary));
+ box-shadow:inset 0 1px 0 rgb(255 255 255/.4),0 12px 22px -12px var(--primary)}
+.fc-foot>.btn:hover{transform:translateY(-2px)}
+.fc-modes{display:flex;flex-direction:column;gap:10px}
+.fc-modes>.row{gap:8px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);border-radius:16px;
+ background:linear-gradient(180deg,var(--surface),color-mix(in srgb,var(--ink) 4%,var(--surface)));box-shadow:inset 0 1px 0 rgb(255 255 255/.5),0 10px 18px -14px rgb(20 20 50/.45)}
+.fc-modes .fc-name{padding-inline:0;min-height:36px;background:none;font-size:15px}
+@media(max-width:600px){.fc-grades{grid-template-columns:1fr;gap:12px}
+ .fc-grade{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;gap:10px;padding:10px}
+ .fc-grade>.btn{align-self:center;width:100%;padding-inline:0}.fc-chips{gap:7px}.fc-chips>label{min-height:50px;gap:6px}
+ .fc-pick{grid-template-columns:1fr}.fc-foot>.btn{width:100%}}

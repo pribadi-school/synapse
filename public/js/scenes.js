@@ -8,8 +8,8 @@ function scForm(d){
  const grades=[...new Set(d.classes.map(c=>c.grade))];
  return`<form class="stack fc-form" data-form="scstart">
  <div class="fc-grades">${grades.map(g=>`<div class="fc-grade" data-key="g-${g}"><button type="button" class="btn" data-act="scgrade" data-id="${g}">Grade ${g}</button><div class="fc-chips">${d.classes.filter(c=>c.grade===g).map(c=>`<label class="row" data-key="c-${c.id}"><input type="checkbox" name="c-${c.id}" data-grade="${g}"> ${esc(c.name)}</label>`).join('')}</div></div>`).join('')}</div>
- <div class="two"><label class="f">Mode<select id="sc-s" name="scene" data-v="ease">${opt(d.list.map(s=>[s.id,s.name]),'ease')}</select></label><label class="f">For how many minutes<input id="sc-t" type="number" name="minutes" min="5" max="600" step="1" inputmode="numeric" placeholder="80" required></label></div>
- <div class="row wrap"><p class="small muted grow">Chromebooks usually follow within a few minutes. It ends by itself, and your name is shown.</p><button class="btn pri">Start</button></div></form>`;
+ <div class="fc-pick"><label class="f">Mode<select id="sc-s" name="scene" data-v="ease">${opt(d.list.map(s=>[s.id,s.name]),'ease')}</select></label><label class="f">For how many minutes<input id="sc-t" type="number" name="minutes" min="5" max="600" step="1" inputmode="numeric" placeholder="80" required></label></div>
+ <div class="row wrap fc-foot"><p class="small muted grow">Chromebooks usually follow within a few minutes. It ends by itself, and your name is shown.</p><button class="btn pri">Start</button></div></form>`;
 }
 V.focus=()=>{
  const title=head('Class Focus','Choose which websites a class can open on its Chromebooks.',`<button class="btn" data-act="reload" data-id="scenes">Refresh</button>`);
