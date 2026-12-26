@@ -1,5 +1,4 @@
 /* Class Focus: for a set time, one class's Chromebooks follow different website rules. */
-const SC_TIMES=[['40','40 minutes'],['80','1 hour 20 minutes'],['120','2 hours'],['180','3 hours'],['360','6 hours']];
 const clockAt=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const scSummary=s=>(s.mode==='allow'?'Only ':'Usual rules, without ')+s.sites.join(', ');
 function scNow(on){
@@ -9,7 +8,7 @@ function scForm(d){
  const grades=[...new Set(d.classes.map(c=>c.grade))];
  return`<form class="stack" data-form="scstart">
  <div class="stack" style="gap:6px">${grades.map(g=>`<div class="row wrap" data-key="g-${g}"><button type="button" class="btn ghost" data-act="scgrade" data-id="${g}" style="min-width:92px">Grade ${g}</button>${d.classes.filter(c=>c.grade===g).map(c=>`<label class="row" data-key="c-${c.id}"><input type="checkbox" name="c-${c.id}" data-grade="${g}"> ${esc(c.name)}</label>`).join('')}</div>`).join('')}</div>
- <div class="two"><label class="f">Mode<select id="sc-s" name="scene" data-v="ease">${opt(d.list.map(s=>[s.id,s.name]),'ease')}</select></label><label class="f">For<select id="sc-t" name="minutes" data-v="80">${opt(SC_TIMES,'80')}</select></label></div>
+ <div class="two"><label class="f">Mode<select id="sc-s" name="scene" data-v="ease">${opt(d.list.map(s=>[s.id,s.name]),'ease')}</select></label><label class="f">For how many minutes<input id="sc-t" type="number" name="minutes" min="5" max="600" step="1" inputmode="numeric" placeholder="80" required></label></div>
  <div class="row wrap"><p class="small muted grow">Chromebooks usually follow within a few minutes. It ends by itself, and your name is shown.</p><button class="btn pri">Start</button></div></form>`;
 }
 V.focus=()=>{
@@ -21,7 +20,7 @@ V.focus=()=>{
  return title+
  (on.length?`<div data-key="sc-on">${card('Running now',scNow(on),on.length>1?'<button class="btn ghost" data-act="scendall">End all</button>':'')}</div>`:'')+
  `<div data-key="sc-start">${card('Start a focus',d.classes.length?scForm(d):empty('No class org units were found under the students’ unit in Google Admin.'))}</div>`+
- `<div data-key="sc-list">${card('Modes',`<div class="list">${d.list.map(s=>`<div class="row wrap" data-key="s-${s.id}"><span class="grow"><b>${esc(s.name)}</b>${s.school?'':' <span class="tag">Mine</span>'}<br><span class="small muted">${esc(scSummary(s))}</span></span>${s.canEdit?`<button class="btn ghost" data-act="scedit" data-id="${s.id}">Edit</button><button class="btn ghost" data-act="scdel" data-id="${s.id}">Delete</button>`:''}</div>`).join('')||empty('No modes yet.')}</div>`,'<button class="btn" data-act="scnew">New mode</button>')}</div>`;
+ `<div data-key="sc-list">${card('Modes',`<div class="list">${d.list.map(s=>`<div class="row wrap" data-key="s-${s.id}"><span class="grow"><button type="button" class="btn ghost" data-act="scopen" data-id="${s.id}" aria-expanded="${UI.scopen===s.id}"><b>${esc(s.name)}</b></button>${s.school?'':' <span class="tag">Mine</span>'}${UI.scopen===s.id?`<br><span class="small muted">${esc(scSummary(s))}</span>`:''}</span>${s.canEdit?`<button class="btn ghost" data-act="scedit" data-id="${s.id}">Edit</button><button class="btn ghost" data-act="scdel" data-id="${s.id}">Delete</button>`:''}</div>`).join('')||empty('No modes yet.')}</div>`,'<button class="btn" data-act="scnew">New mode</button>')}</div>`;
 };
 function sceneModal(m,form){
  const s=S.scenes?.list.find(x=>x.id===m.id),mode=s?.mode||'allow';
@@ -35,6 +34,7 @@ async function scSend(path,body){
 }
 const scEnd=async classes=>{toast('Ending…');const j=await scSend('stop',{classes});if(j.done.length)toast(j.done.join(', ')+' back to the usual rules')};
 const sceneActions={
+ scopen(id){UI.scopen=UI.scopen===id?null:id},
  scgrade(grade,el){const boxes=[...el.closest('form').querySelectorAll(`input[data-grade="${grade}"]`)],on=!boxes.every(b=>b.checked);boxes.forEach(b=>b.checked=on)},
  async scend(id){await scEnd([id])},
  async scendall(){await scEnd(S.scenes.classes.filter(c=>c.running).map(c=>c.id))},
