@@ -21,6 +21,10 @@ bash ~/repositories/synapse/scripts/deploy.sh
 
 If the Workspace administrator restricts third-party apps, also allow the client ID under Admin console → Security → API controls.
 
+## URL Whitelist (optional)
+
+See [WHITELIST.md](WHITELIST.md).
+
 ## Google weather forecast (optional)
 
 The dashboard uses Open-Meteo until a Google key is set, and falls back to it if Google fails.

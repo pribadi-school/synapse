@@ -42,8 +42,11 @@ function loadConfig(env = process.env) {
       auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token',
       revoke: 'https://oauth2.googleapis.com/revoke', jwks: 'https://www.googleapis.com/oauth2/v3/certs', api: 'https://www.googleapis.com', gmail: 'https://gmail.googleapis.com', tasks: 'https://tasks.googleapis.com',
     },
-    // Only an Apps Script web app may be called for the whitelist sheet.
-    sheetUrl: /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/,
+    // The service account that sets the student whitelist at Google (docs/WHITELIST.md).
+    policy: {
+      keyFile: env.GOOGLE_POLICY_KEY_FILE || '', customerId: env.GOOGLE_CUSTOMER_ID || '', key: null,
+      api: 'https://chromepolicy.googleapis.com', directory: 'https://admin.googleapis.com', token: 'https://oauth2.googleapis.com/token',
+    },
     // Uploaded e-books. Outside public/, so they are only served to signed-in staff.
     booksDir: env.BOOKS_DIR || path.join(ROOT, 'storage', 'books'),
     // The Common Assessment app, whose bookings teachers change here.
