@@ -44,7 +44,7 @@ async function start(name) {
   const pool = createPool(config.db); await seedDemo(config, pool);
   const server = http.createServer((q, s) => app(q, s)), port = await listen(server);
   config.baseUrl = 'http://127.0.0.1:' + port; const app = createApp(config, pool);
-  return { config, pool, google: g, base: config.baseUrl, client: () => client(config.baseUrl), as: async id => { const c = client(config.baseUrl); await c('POST', '/auth/dev', { user: id }); return c; },
+  return { config, pool, google: g, base: config.baseUrl, locals: app.locals, client: () => client(config.baseUrl), as: async id => { const c = client(config.baseUrl); await c('POST', '/auth/dev', { user: id }); return c; },
     stop: async () => { server.closeAllConnections(); server.close(); g.close(); await pool.end(); await root.query(`DROP DATABASE ${db}`); await root.end(); } };
 }
 function client(base) {

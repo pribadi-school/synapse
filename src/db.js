@@ -16,5 +16,19 @@ async function tx(pool, fn) {
   catch (e) { await c.rollback(); throw e; }
   finally { c.release(); }
 }
+/* One change at a time, for work that reads something and then writes all of it back.
+   The queue stops waiting changes from using up the small database pool; the database lock covers a second app process. */
+function turns(pool, name, busy) {
+  let queue = Promise.resolve();
+  async function exclusive(work) {
+    const db = await pool.getConnection();
+    try {
+      const [[l]] = await db.query('SELECT GET_LOCK(?, 40) AS ok', [name]);
+      if (!l.ok) throw busy();
+      try { return await work(); } finally { await db.query('SELECT RELEASE_LOCK(?)', [name]); }
+    } finally { db.release(); }
+  }
+  return work => { const next = queue.then(() => exclusive(work)); queue = next.catch(() => {}); return next; };
+}
 const newId = () => crypto.randomBytes(9).toString('base64url').replace(/[-_]/g, 'x');
-module.exports = { createPool, rows, one, tx, newId };
+module.exports = { createPool, rows, one, tx, turns, newId };

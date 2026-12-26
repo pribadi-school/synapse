@@ -1,6 +1,7 @@
 'use strict';
 /* The school's Chrome policy at Google. Synapse signs in as its own service account, which the
-   Google administrator gives a small admin role. Only the allowed-sites list is ever written. */
+   Google administrator gives a small admin role. The whitelist writes only the allowed list of its org unit. Class scenes write
+   both lists on one class's unit, and hand them back to the parent's when the scene ends. */
 const fs = require('node:fs');
 const { SignJWT, importPKCS8 } = require('jose');
 const { ApiError } = require('./check');
@@ -44,16 +45,26 @@ module.exports = function googlePolicy(config) {
 
   async function orgUnit(path) {
     const j = await call(`${p().directory}/admin/directory/v1/customer/${encodeURIComponent(p().customerId)}/orgunits/${path.slice(1).split('/').map(encodeURIComponent).join('/')}`);
-    return String(j.orgUnitId || '').replace(/^id:/, '');
+    return bare(j.orgUnitId);
   }
-  // The allowed sites in force on an org unit, whether set on it or inherited.
-  async function allowed(orgUnitId) {
-    const j = await call(policies() + ':resolve', { policyTargetKey: { targetResource: 'orgunits/' + orgUnitId }, policySchemaFilter: SCHEMA });
-    return j.resolvedPolicies?.[0]?.value?.value?.urlAllowlist || [];
+  const bare = id => String(id || '').replace(/^id:/, '');
+  const unit = id => ({ targetResource: 'orgunits/' + id });
+  // Every org unit under a path, for finding the class units.
+  async function units(path) {
+    const j = await call(`${p().directory}/admin/directory/v1/customer/${encodeURIComponent(p().customerId)}/orgunits?type=all&orgUnitPath=${encodeURIComponent(path)}`);
+    return (j.organizationUnits || []).map(u => ({ id: bare(u.orgUnitId), parent: bare(u.parentOrgUnitId), name: u.name, path: u.orgUnitPath }));
   }
-  // Google replaces the whole list; the update mask leaves the blocked list and everything else alone.
-  async function setAllowed(orgUnitId, sites) {
-    await call(policies() + '/orgunits:batchModify', { requests: [{ policyTargetKey: { targetResource: 'orgunits/' + orgUnitId }, policyValue: { policySchema: SCHEMA, value: { urlAllowlist: sites } }, updateMask: 'urlAllowlist' }] });
+  // The URL rules in force on an org unit, and whether they are set on that unit itself rather than inherited.
+  async function rules(orgUnitId) {
+    const j = await call(policies() + ':resolve', { policyTargetKey: unit(orgUnitId), policySchemaFilter: SCHEMA });
+    const found = j.resolvedPolicies?.[0], value = found?.value?.value || {};
+    return { allow: value.urlAllowlist || [], block: value.urlBlocklist || [], own: found?.sourceKey?.targetResource === 'orgunits/' + orgUnitId };
   }
-  return { configured, orgUnit, allowed, setAllowed };
+  const allowed = async orgUnitId => (await rules(orgUnitId)).allow;
+  // Google replaces each list named in the update mask and leaves everything else alone.
+  const modify = (orgUnitId, value) => call(policies() + '/orgunits:batchModify', { requests: [{ policyTargetKey: unit(orgUnitId), policyValue: { policySchema: SCHEMA, value }, updateMask: Object.keys(value).join(',') }] });
+  const setAllowed = (orgUnitId, sites) => modify(orgUnitId, { urlAllowlist: sites });
+  const setRules = (orgUnitId, allow, block) => modify(orgUnitId, { urlAllowlist: allow, urlBlocklist: block });
+  const inherit = orgUnitId => call(policies() + '/orgunits:batchInherit', { requests: [{ policyTargetKey: unit(orgUnitId), policySchema: SCHEMA }] });
+  return { configured, orgUnit, units, rules, allowed, setAllowed, setRules, inherit };
 };

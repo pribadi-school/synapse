@@ -84,7 +84,8 @@ function createApp(config, pool) {
 
   require('./sso').mount(app, config, pool, sessions);
   const push = app.locals.push = require('./push').createPush(config, pool);
-  app.use('/api', require('./api')(config, pool, { sessions, google, weather, push }));
+  const scenes = app.locals.scenes = require('./scenes').createScenes(config, pool);
+  app.use('/api', require('./api')(config, pool, { sessions, google, weather, push, scenes }));
   app.use((req, res) => res.status(404).type('text').send('Page not found'));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);

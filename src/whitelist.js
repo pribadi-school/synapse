@@ -1,7 +1,7 @@
 'use strict';
 /* The website whitelist for students' Chromebooks. Synapse keeps the list and sends it to Google's
    Chrome policy for one org unit, chosen by an administrator. */
-const { rows, one, tx } = require('./db');
+const { rows, one, tx, turns } = require('./db');
 const { ApiError, str } = require('./check');
 const { seal, open } = require('./crypto');
 
@@ -33,17 +33,7 @@ function mount(r, { pool, config, audit }) {
     return { whitelist: { admin: !!req.user.is_admin, ready: !!ou, configured: google.configured(), orgUnit: req.user.is_admin && ou ? ou.path : null, data: data || null } };
   }
   // One change at a time: each one sends the whole list, so two at once could drop a site.
-  // The queue stops waiting changes from using up the small database pool; the database lock covers a second app process.
-  let queue = Promise.resolve();
-  const locked = work => { const next = queue.then(() => exclusive(work)); queue = next.catch(() => {}); return next; };
-  async function exclusive(work) {
-    const db = await pool.getConnection();
-    try {
-      const [[l]] = await db.query("SELECT GET_LOCK('synapse_whitelist', 40) AS ok");
-      if (!l.ok) throw new ApiError(409, 'Someone else is changing the list. Try again in a moment.');
-      try { return await work(); } finally { await db.query("SELECT RELEASE_LOCK('synapse_whitelist')"); }
-    } finally { db.release(); }
-  }
+  const locked = turns(pool, 'synapse_whitelist', () => new ApiError(409, 'Someone else is changing the list. Try again in a moment.'));
   const connected = async () => { const ou = await target(); if (!ou) throw new ApiError(400, 'Google is not connected yet'); return ou; };
 
   r.get('/whitelist', user, async (req, res) => res.json(await view(req)));
@@ -96,4 +86,4 @@ function mount(r, { pool, config, audit }) {
     res.json(await view(req));
   });
 }
-module.exports = { mount };
+module.exports = { mount, host, canUse };
