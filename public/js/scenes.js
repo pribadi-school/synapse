@@ -21,7 +21,7 @@ V.focus=()=>{
  return title+
  (on.length?`<div data-key="sc-on">${card('Running now',scNow(on),on.length>1?'<button class="btn ghost" data-act="scendall">End all</button>':'')}</div>`:'')+
  `<div data-key="sc-start">${card('Start a focus',d.classes.length?scForm(d):empty('No class org units were found under the students’ unit in Google Admin.'))}</div>`+
- `<div data-key="sc-list">${card('Modes',`<div class="list">${d.list.map(s=>`<div class="row wrap" data-key="s-${s.id}"><span class="grow"><b>${esc(s.name)}</b> <span class="tag">${s.school?'School':'Mine'}</span><br><span class="small muted">${esc(scSummary(s))}</span></span>${s.canEdit?`<button class="btn ghost" data-act="scedit" data-id="${s.id}">Edit</button><button class="btn ghost" data-act="scdel" data-id="${s.id}">Delete</button>`:''}</div>`).join('')||empty('No modes yet.')}</div><p class="small muted">A class with no mode running is on Normal: the usual school rules.</p>`,'<button class="btn" data-act="scnew">New mode</button>')}</div>`;
+ `<div data-key="sc-list">${card('Modes',`<div class="list">${d.list.map(s=>`<div class="row wrap" data-key="s-${s.id}"><span class="grow"><b>${esc(s.name)}</b>${s.school?'':' <span class="tag">Mine</span>'}<br><span class="small muted">${esc(scSummary(s))}</span></span>${s.canEdit?`<button class="btn ghost" data-act="scedit" data-id="${s.id}">Edit</button><button class="btn ghost" data-act="scdel" data-id="${s.id}">Delete</button>`:''}</div>`).join('')||empty('No modes yet.')}</div>`,'<button class="btn" data-act="scnew">New mode</button>')}</div>`;
 };
 function sceneModal(m,form){
  const s=S.scenes?.list.find(x=>x.id===m.id),mode=s?.mode||'allow';
