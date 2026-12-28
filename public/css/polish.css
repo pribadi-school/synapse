@@ -71,3 +71,6 @@ input[type=file]::file-selector-button{font:600 13px/1 inherit;font-family:inher
 .card.why .btn{margin-top:auto;translate:0 3px;min-height:32px;padding:5px 13px;font-size:12.5px;background:color-mix(in srgb,var(--c) 20%,transparent);color:color-mix(in srgb,var(--c) 55%,var(--ink))}
 .card.why>div>p{margin-bottom:6px}
 .card.why.last .btn{background:var(--c);color:#fff}
+/* choice buttons inside a card are never cut off: the cards widen, then the buttons wrap */
+.card .tabs{flex-wrap:wrap;border-radius:21px}
+.grid:has(>.card>.tabs){grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
