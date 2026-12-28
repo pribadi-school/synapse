@@ -10,7 +10,7 @@ test.after(async () => { await s.stop(); });
 const day = '2027-02-01';
 
 test('management rooms and their minutes are closed to everyone else', async () => {
-  const lead = await s.as('div'), teacher = await s.as('teacher');
+  const lead = await s.as('head'), teacher = await s.as('teacher');
   assert.equal((await lead('GET', '/api/meet')).body.meet.rooms.filter(r => r.mgmt).length, 3);
   assert.equal((await teacher('GET', '/api/meet')).body.meet.rooms.length, 0);
   const made = await lead('POST', '/api/meet/items', { room: 'r-aca', day, title: 'Secret plan' });
@@ -23,7 +23,7 @@ test('management rooms and their minutes are closed to everyone else', async () 
 });
 
 test('submit sends one task to each person, updates it, and reviewed minutes are locked', async () => {
-  const lead = await s.as('div'), andi = await s.as('andi'), other = await s.as('arif');
+  const lead = await s.as('head'), andi = await s.as('andi'), other = await s.as('arif');
   const room = (await lead('PUT', '/api/meet/rooms/new', { name: 'Science team', day: 4, start: '13:00', end: '14:00', members: ['andi', 'teacher'] })).body.id;
   const item = (await andi('POST', '/api/meet/items', { room, day, title: 'Lab', act: 'Order glassware', pics: ['andi', 'teacher', 'arif'] })).body.id, path = `/api/meet/items/${encodeURIComponent(item)}`;
   assert.equal((await other('PATCH', path, { title: 'x' })).status, 404, 'not a member');
@@ -42,7 +42,7 @@ test('submit sends one task to each person, updates it, and reviewed minutes are
 });
 
 test('pictures are only for the room, and two people keep their own fields', async () => {
-  const lead = await s.as('div'), andi = await s.as('andi'), other = await s.as('arif');
+  const lead = await s.as('head'), andi = await s.as('andi'), other = await s.as('arif');
   const room = (await lead('PUT', '/api/meet/rooms/new', { name: 'Library', day: 5, start: '09:00', end: '10:00', members: ['andi'] })).body.id;
   const item = (await andi('POST', '/api/meet/items', { room, day, title: 'Shelves' })).body.id, path = `/api/meet/items/${encodeURIComponent(item)}`;
   await andi('PATCH', path, { desc: 'from andi' });
@@ -57,7 +57,7 @@ test('pictures are only for the room, and two people keep their own fields', asy
 });
 
 test('a project shows the team its shared work, and only its leader gives tasks to others', async () => {
-  const lead = await s.as('div'), andi = await s.as('andi'), teacher = await s.as('teacher'), other = await s.as('arif');
+  const lead = await s.as('head'), andi = await s.as('andi'), teacher = await s.as('teacher'), other = await s.as('arif');
   let r = await lead('POST', '/api/projects', { name: 'Open day', goal: 'Welcome families', lead: 'andi', members: ['teacher'], start: '2027-01-10', due: '2027-03-01' });
   assert.equal(r.status, 200);
   const p = r.body.projects.find(x => x.name === 'Open day');

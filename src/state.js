@@ -109,7 +109,7 @@ const SLICES = {
   },
   // Everyone reads their own timetable. Managers also read their team's; leadership and administrators read and change all.
   async timetable(ctx) {
-    const o = await ctx.org(), edit = canSchedule(o, ctx.user);
+    const o = await ctx.org(), edit = canSchedule(o);
     const people = o.users.filter(u => u.status === 'active' && (edit || u.id === ctx.user.id || (o.canManage && o.team.has(u.id))));
     const ids = people.map(u => u.id);
     const units = o.units.filter(u => u.members.some(m => ids.includes(m))).map(u => ({ id: u.id, name: u.name }));

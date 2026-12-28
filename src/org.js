@@ -13,7 +13,7 @@ async function loadOrg(db, user) {
   for (const p of people) { const u = by.get(p.unit_id); if (p.is_head) u.heads.push(p.user_id); if (p.is_member) u.members.push(p.user_id); }
   for (const l of links) by.get(l.unit_id).links.push(l.link_id);
 
-  const leader = user.role === 'leader' || !!user.is_admin;
+  const leader = user.role === 'leader'; // being an administrator does not make someone management
   const headed = new Set(units.filter(u => u.heads.includes(user.id)).map(u => u.id));
   for (let n = -1; n !== headed.size;) { n = headed.size; for (const u of units) if (headed.has(u.parent)) headed.add(u.id); }
   const scope = leader ? units : units.filter(u => headed.has(u.id));
@@ -21,7 +21,7 @@ async function loadOrg(db, user) {
   const inScope = new Set(scope.flatMap(u => [...u.heads, ...u.members]));
   const team = new Set((leader ? active : active.filter(u => inScope.has(u.id))).map(u => u.id));
   team.delete(user.id);
-  return { units, users, scope, team, leader, canManage: leader || headed.size > 0, canConfigure: leader || !!user.is_admin };
+  return { units, users, scope, team, leader, canManage: leader || headed.size > 0, canConfigure: leader };
 }
 
 // True when making `parent` a parent (or extra link) of `child` would create a circular reporting line.

@@ -7,12 +7,12 @@ const { seal, open } = require('./crypto');
 
 const FUNDS = ['personal', 'school'];
 // School leadership and Synapse administrators set timetables.
-const canSchedule = (org, user) => org.leader || !!user.is_admin;
+const canSchedule = org => org.leader;
 
 function mount(r, { pool, config, org, send }) {
   const db = (sql, args) => rows(pool, sql, args);
   const gone = () => { throw new ApiError(404, 'This item no longer exists or is not yours'); };
-  const editor = async (req, res, next) => { if (!canSchedule(await org(req), req.user)) throw new ApiError(403, 'Only school leadership and administrators can change timetables'); next(); };
+  const editor = async (req, res, next) => { if (!canSchedule(await org(req))) throw new ApiError(403, 'Only management can change timetables'); next(); };
 
   /* ---------- timetables ---------- */
   const term = async id => await one(pool, 'SELECT * FROM terms WHERE id = ?', [String(id || '')]) || gone();

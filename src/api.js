@@ -386,7 +386,7 @@ module.exports = function api(config, pool, { sessions, google, weather, push, s
 
   /* ---------- announcements: from leadership and administrators, to one school level or everyone ---------- */
   r.post('/announcements', async (req, res) => {
-    if (!(await org(req)).leader) throw new ApiError(403, 'Only school leadership and administrators can send announcements');
+    if (!(await org(req)).leader) throw new ApiError(403, 'Only management can send announcements');
     const text = str(req.body.text, 'Announcement', 300), level = pick(req.body.level, 'Level', ['all', 'sd', 'smpsma']), teachers = !!req.body.teachers;
     const people = await db(`SELECT id FROM users WHERE status = 'active' AND id <> ?${level === 'all' ? '' : " AND level IN ('', ?)"}${teachers ? " AND role IN ('teacher', 'counselor')" : ''}`, [req.user.id, ...(level === 'all' ? [] : [level])]);
     if (!people.length) throw new ApiError(400, 'Nobody matches this level.');

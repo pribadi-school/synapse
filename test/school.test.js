@@ -12,8 +12,10 @@ async function signIn(local) {
 }
 const state = async c => (await c('GET', '/api/state')).body;
 
-test('only leadership and administrators set timetables; teachers see their own', async () => {
+test('only management sets timetables; teachers see their own', async () => {
   const boss = await signIn('boss'), ani = await signIn('ani'), budi = await signIn('budiman');
+  assert.equal((await state(boss)).perms.manage, false, 'an administrator is not management');
+  await s.pool.query("UPDATE users SET role = 'leader' WHERE email = 'boss@pribadidepok.sch.id'");
   const id = (await state(ani)).me.id, block = { user: id, term: 's1', day: 1, first: 2, last: 3, subject: 'Physics', cls: '10A' };
   assert.equal((await ani('POST', '/api/timetable/lessons', block)).status, 403);
   assert.equal((await boss('POST', '/api/timetable/lessons', block)).status, 200);
@@ -57,13 +59,13 @@ test('reading preferences are kept and checked', async () => {
   assert.deepEqual([reader.turn, reader.font, reader.bg, reader.justify, reader.line], ['scroll', 'georgia', '#102030', true, 'normal']);
   assert.equal((await ani('PUT', '/api/prefs', { reader: { turn: 'spin' } })).status, 400);
 });
-test('an administrator who is a teacher gets the Management section', async () => {
+test('an administrator who is a teacher does not get the Management section', async () => {
   const ani = await signIn('ani');
   assert.equal((await state(ani)).perms.manage, false);
   await s.pool.query("UPDATE users SET is_admin = 1, role = 'teacher' WHERE email = 'ani@pribadidepok.sch.id'");
   const after = await state(ani);
-  assert.deepEqual([after.perms.manage, after.perms.leader, after.me.role], [true, true, 'teacher']);
-  assert.ok(after.perms.team.length > 0);
+  assert.deepEqual([after.perms.manage, after.perms.leader, after.perms.configure, after.me.role, after.me.admin], [false, false, false, 'teacher', true]);
+  assert.equal((await ani('GET', '/api/admin')).status, 200, 'the administrator pages stay');
 });
 test('an announcement reaches only the chosen school level', async () => {
   const boss = await signIn('boss'), sd = await signIn('sdteach'), smp = await signIn('smpteach');
