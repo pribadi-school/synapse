@@ -85,6 +85,14 @@ function mount(app, config, pool, sessions) {
     res.set('Cache-Control', 'no-store').json({ sub: u.id, ...claims(u) });
   });
 
+  // The tiles link to the app itself and ping here, so that opening one is still recorded.
+  app.post('/go/:app', async (req, res) => {
+    const user = await sessions.read(req);
+    const a = user && await one(pool, 'SELECT * FROM apps WHERE id = ? AND active = 1', [req.params.app]);
+    if (a && allowed(a, user)) await rows(pool, 'INSERT INTO audit (user_id, action, detail) VALUES (?, ?, ?)', [user.id, 'open', a.id]);
+    res.status(204).end();
+  });
+
   // Opening an app tile: straight into the app when it supports Synapse sign-in, otherwise to its own front page.
   app.get('/go/:app', async (req, res) => {
     const user = await sessions.read(req);

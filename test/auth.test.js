@@ -80,6 +80,8 @@ test('single sign-on: full OpenID Connect round trip', async () => {
   assert.equal(meta.issuer, s.base);
   assert.equal((await c('GET', '/go/ease')).location, 'https://ease.example.test/sso');
   assert.equal((await c('GET', '/go/nexus')).location, 'https://nexus.pribadidepok.sch.id/', 'an app without SSO opens its own page');
+  const opened = await c('POST', '/go/nexus');
+  assert.equal(opened.status, 204, 'the tile ping is accepted');
   const verifier = 'v'.repeat(50), challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   const auth = x => '/oauth/authorize?' + new URLSearchParams({ client_id: key.client_id, redirect_uri: cb, response_type: 'code', scope: 'openid email', state: 'st', nonce: 'no', code_challenge: challenge, code_challenge_method: 'S256', ...x });
   const code = async () => new URL((await c('GET', auth())).location).searchParams.get('code');

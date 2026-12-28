@@ -91,8 +91,8 @@ const SLICES = {
   async resources(ctx) { return rows(ctx.db, 'SELECT id, title, url FROM resources WHERE user_id = ? ORDER BY created_at', [ctx.user.id]); },
   async prefs(ctx) { const p = await one(ctx.db, 'SELECT data FROM prefs WHERE user_id = ?', [ctx.user.id]); try { return p ? JSON.parse(p.data) : {}; } catch { return {}; } },
   async apps(ctx) {
-    const list = await rows(ctx.db, 'SELECT a.id, a.name, a.descr, a.icon, a.color, a.roles, a.sso_url, c.client_id FROM apps a LEFT JOIN oauth_clients c ON c.app_id = a.id WHERE a.active = 1 ORDER BY a.sort, a.name');
-    return list.filter(a => allowed(a, ctx.user)).map(a => ({ id: a.id, name: a.name, desc: a.descr, icon: a.icon, color: a.color, sso: !!(a.client_id && a.sso_url) }));
+    const list = await rows(ctx.db, 'SELECT a.id, a.name, a.descr, a.icon, a.color, a.roles, a.url, a.sso_url, c.client_id FROM apps a LEFT JOIN oauth_clients c ON c.app_id = a.id WHERE a.active = 1 ORDER BY a.sort, a.name');
+    return list.filter(a => allowed(a, ctx.user)).map(a => ({ id: a.id, name: a.name, desc: a.descr, icon: a.icon, color: a.color, sso: !!(a.client_id && a.sso_url), url: a.client_id && a.sso_url ? a.sso_url : a.url }));
   },
   // Everyone reads their own timetable. Managers also read their team's; leadership and administrators read and change all.
   async timetable(ctx) {
