@@ -47,7 +47,7 @@ const ago=ms=>{const d=ymd(new Date(ms));return d===today()?new Date(ms).toLocal
 const pct=(a,b)=>Math.min(100,Math.round(a/(b||1)*100));
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3);
 const prefs=()=>S.prefs;
-const PREFS={palette:'Landscape',mode:'auto',motion:'full',scene:'mountain',mini:false,alerts:false,custom:null,solid:null,widgets:{},favs:{}};
+const PREFS={palette:'Landscape',mode:'auto',motion:'full',scene:'mountain',mini:false,alerts:false,custom:null,solid:'#f6f0e3',flat:false,v:2,widgets:{},favs:{}};
 let prefTimer=0;
 const flushPrefs=()=>{if(prefTimer){clearTimeout(prefTimer);prefTimer=0;api('PUT','/prefs',S.prefs,{keepalive:true}).catch(e=>toast(e.message))}};
 const savePrefs=()=>{clearTimeout(prefTimer);prefTimer=setTimeout(flushPrefs,500)};

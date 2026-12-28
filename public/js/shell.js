@@ -13,7 +13,7 @@ function theme(){
  const p=prefs(),r=document.documentElement,[a,b,c,bg]=colors(),look=tone(),dark=look==='dark';
  r.dataset.look=look;r.dataset.motion=p.motion;try{localStorage.setItem('calm',p.motion==='off'?'1':'')}catch{}
  r.dataset.sky=p.solid?look:['night','dusk'].includes(shownPeriod())?'dark':'light';
- r.toggleAttribute('data-solid',!!p.solid);r.style.setProperty('--solid',p.solid||'');
+ r.toggleAttribute('data-flat',!!p.flat);r.toggleAttribute('data-solid',!!p.solid);r.style.setProperty('--solid',p.solid||'');
  const bar=document.querySelector('meta[name=theme-color]');if(bar&&!document.querySelector('body>.reader'))bar.content=p.solid||'#1d2250';
  /* a custom tint is pushed light or dark so text on the glass stays readable */
  const tint=p.custom?(dark?`color-mix(in srgb,${bg} 16%,#141630)`:lum(bg)<.6?`color-mix(in srgb,${bg} 16%,#fff)`:bg):bg;

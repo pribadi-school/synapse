@@ -126,7 +126,7 @@ const A={
  ask(q){UI.chat.push(['me',q],['',answer(q)])},
  palette(id){themed();Object.assign(prefs(),{palette:id,custom:null});savePrefs()},
  solid(id){themed();prefs().solid=id||null;savePrefs()},
- mode(id){themed();prefs().mode=id;savePrefs()},motion(id){prefs().motion=id;savePrefs()},art(id){prefs().scene=id;savePrefs();toast('Dashboard illustration updated')},
+ mode(id){themed();prefs().mode=id;savePrefs()},cards(id){themed();prefs().flat=id==='plain';savePrefs()},motion(id){prefs().motion=id;savePrefs()},art(id){prefs().scene=id;savePrefs();toast('Dashboard illustration updated')},
  yes(){const f=UI.modal.fn;UI.modal=null;return f()},
  unit(id){UI.unit=id;if(UI.view==='m_org'&&S.perms.configure)A.nav('m_config')},
  unlink(id){return unitPatch({unlink:id})},uhead(id){return sync('POST',`/units/${UI.unit}/people`,{user:id,as:'head'})},umember(id){return sync('POST',`/units/${UI.unit}/people`,{user:id,as:'member'})},
@@ -259,6 +259,9 @@ addEventListener('pagehide',flushPrefs);
 let lastSync=0;
 function take(st){
  const known=S.notifs&&new Set(S.notifs.map(n=>n.id));if(prefTimer)delete st.prefs;
+ /* Cream became the default on 28 December 2026: looks saved before then move to it, unless a colour or light/dark was picked */
+ const was=st.prefs;if(was&&!was.v&&!was.solid&&(was.mode||'auto')==='auto')delete was.solid;
+ else if(was&&!was.v&&!was.solid)was.solid=null;
  Object.assign(S,st);S.prefs={...PREFS,...S.prefs};if(S.prefs.palette!=='Landscape'&&!PALETTES[S.prefs.palette])S.prefs.palette='Landscape';
  if(known)S.notifs.filter(n=>!n.read&&!known.has(n.id)).slice(0,3).forEach(n=>alertUser(n.text));lastSync=Date.now();
 }

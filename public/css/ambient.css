@@ -27,3 +27,10 @@
 :root[data-view] .page .moneyhero{box-shadow:0 18px 44px -14px rgb(123 140 255/.75),0 0 30px -8px rgb(208 128 255/.6)}
 /* Why Synapse keeps one colour per card */
 :root[data-view] .page .card.why{background-image:radial-gradient(120% 90% at 0 0,color-mix(in srgb,var(--c) 28%,transparent),transparent 62%);border-color:color-mix(in srgb,var(--c) 40%,transparent);box-shadow:0 18px 40px -18px var(--c),inset 0 1px 0 rgb(255 255 255/.3)}
+/* Settings > Card style > Plain: solid cards, no glow and no blur */
+:root[data-flat] :is(*,*::before,*::after){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+:root[data-flat][data-look]{--glass:var(--surface);--edge:var(--line)}
+:root[data-flat] :is(.card,.app-tile){background:var(--surface)!important;border-color:var(--line)!important;box-shadow:0 1px 3px rgb(8 10 35/.08)!important}
+:root[data-flat] .page .card::before{display:none}
+:root[data-flat] .page :is(.btn.pri,.me-av,.capbtn,.bar i,.app-tile i){box-shadow:none!important;filter:none}
+:root[data-flat] .page .stat .num{text-shadow:none}
