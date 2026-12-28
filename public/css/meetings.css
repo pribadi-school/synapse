@@ -29,7 +29,7 @@
 .mtlock button{margin-left:auto;border:1px solid #5c4305;background:none;color:inherit;border-radius:9px;padding:6px 12px;font-weight:700}
 .mtatt{display:flex;flex-wrap:wrap;gap:4px 18px;margin:14px 0 26px;font-size:13px;align-items:center}
 .mtatt label{display:inline-flex;align-items:center;gap:5px}
-.paper .mtatt select{width:auto;border:0;background:#f4f4f8;color:#1f2133;border-radius:7px;padding:2px 4px;font-size:12px;min-height:0}
+.paper .mtatt select{width:auto;border:0;background-color:#f4f4f8;color:#1f2133;border-radius:7px;padding:2px 24px 2px 6px;background-position:right 6px center;font-size:12px;min-height:0}
 .mtitem{margin-bottom:26px}
 .mthead{display:flex;gap:6px;align-items:flex-start}.mtnum{font-weight:800;font-size:1.12em;min-width:1.4em;padding-top:2px}
 .mtf{flex:1;min-width:0;position:relative}
@@ -88,3 +88,5 @@
 .pjkey .pjbar{position:static;width:22px;display:inline-block}
 .pjtoday{display:inline-block;width:2px;height:14px;background:var(--ink)}
 @media(max-width:640px){.pjscale,.pjrow{grid-template-columns:minmax(0,1fr);gap:6px}.pjscale>span{display:none}}
+
+:root .paper .mtatt select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5l5-5' fill='none' stroke='%2355566b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
