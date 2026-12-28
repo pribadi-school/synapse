@@ -33,12 +33,10 @@ const medFields=meds=>meds.map((m,i)=>`<fieldset class="medbox" data-key="med-${
 const peopleActions={
  pickgroup(id,el){const box=el.closest('.picker'),all=[...box.querySelectorAll(`label[data-g~="${id}"] input`)],on=!all.every(x=>x.checked);all.forEach(x=>x.checked=on);countPicked(box)},
  collab(id){UI.modal={type:'collab',id};wantPeople()},
- editproject(id){UI.modal={type:'project',id};wantPeople()},
  medadd(){UI.modal.meds=[...readMeds(),...medDraft([{name:'',dose:'',times:['']}])]},
  medremove(k){UI.modal.meds=readMeds().filter(m=>m.k!==+k)}
 };
 const peopleForms={
  async collab(d){await sync('PUT',`/tasks/${UI.modal.id}/collaborators`,{users:chosenFrom(d,'c')});UI.modal=null;toast('Saved')},
- async project(d){const id=UI.modal.id,b={name:d.name,members:chosenFrom(d,'p')};await sync(id?'PATCH':'POST','/projects'+(id?'/'+id:''),b);UI.modal=null;toast(id?'Project saved':'Project created')},
  async med(){const h=habits().find(x=>x.type==='med');await sync('PUT',`/habits/${h.id}/med`,{meds:readMeds()});UI.modal=null;toast('Medication saved')}
 };

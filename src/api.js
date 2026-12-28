@@ -29,6 +29,7 @@ module.exports = function api(config, pool, { sessions, google, weather, push, s
   const org = req => context(config, pool, req.user).org();
 
   r.get('/state', (req, res) => send(req, res));
+  require('./meetings').mount(r, { config, pool });
   r.get('/weather', async (req, res) => res.json({ weather: await weather() }));
 
   /* ---------- tasks ---------- */
@@ -159,23 +160,63 @@ module.exports = function api(config, pool, { sessions, google, weather, push, s
     }
   }
   const PROJECT = ['projects', 'users', 'notifs'];
+  const projectFields = (b, o, p) => {
+    const lead = typeof b.lead === 'string' && o.users.some(u => u.id === b.lead && u.status === 'active') ? b.lead : p?.lead_id || null;
+    const start = b.start ? date(b.start, 'Start') : p?.start_day || null, due = b.due ? date(b.due, 'Deadline') : p?.due_day || null;
+    if (start && due && due < start) throw new ApiError(400, 'The deadline must be after the start date');
+    return { goal: b.goal === undefined ? p?.goal || '' : str(b.goal, 'Goal', 600, false), lead_id: lead, start_day: start, due_day: due, status: pick(b.status || p?.status || 'track', 'Status', ['track', 'risk', 'done']) };
+  };
+  const projectOf = async req => {
+    const o = await org(req), p = await one(pool, 'SELECT * FROM projects WHERE id = ?', [req.params.id]) || no();
+    return { o, p, runs: o.leader || (p.lead_id || p.creator_id) === req.user.id };
+  };
+  // The leader and leadership give project work to its members; it lands in each person's My Tasks.
+  r.post('/projects/:id/tasks', async (req, res) => {
+    const { p, runs } = await projectOf(req), f = taskFields({ title: req.body.title, due: req.body.due, hours: 1 });
+    const member = new Set((await db('SELECT user_id FROM project_members WHERE project_id = ?', [p.id])).map(x => x.user_id));
+    const inside = runs || member.has(req.user.id);
+    if (!inside) throw new ApiError(403, 'Only the project team can add tasks');
+    const to = idList(req.body.assignees).filter(x => member.has(x) || x === (p.lead_id || p.creator_id));
+    if (!to.length) throw new ApiError(400, 'Choose at least one person');
+    if (!runs && to.some(x => x !== req.user.id)) throw new ApiError(403, 'Only the project leader can give tasks to others');
+    await tx(pool, async c => {
+      for (const who of await activeIds(c, to)) {
+        const id = newId(), other = who !== req.user.id;
+        await rows(c, 'INSERT INTO tasks SET ?', [{ id, ...f, creator_id: req.user.id, assignee_id: who, project_id: p.id, status: other ? 'assigned' : 'acknowledged', shared: 1 }]);
+        await log(c, { id }, req, 'Created');
+        await notify(c, who, req, `${req.user.name} gave you “${f.title}” in the project “${p.name}”.`, id);
+      }
+    });
+    send(req, res, ...TASK);
+  });
+  r.delete('/projects/:id', async (req, res) => {
+    const { p, runs } = await projectOf(req);
+    if (!runs) throw new ApiError(403, 'Only the project leader or leadership can delete it');
+    await tx(pool, async c => {
+      await rows(c, 'DELETE FROM meet_images WHERE room = ?', [p.id]);
+      await rows(c, 'DELETE FROM meet_docs WHERE room = ?', [p.id]);
+      await rows(c, 'DELETE FROM meet_tasks WHERE room = ?', [p.id]);
+      await rows(c, 'DELETE FROM projects WHERE id = ?', [p.id]);
+    });
+    send(req, res, ...TASK);
+  });
   r.post('/projects', async (req, res) => {
     const o = await org(req);
     if (!o.canManage) throw new ApiError(403, 'Only managers can create projects');
     const id = newId(), name = str(req.body.name, 'Project name', 150);
     await tx(pool, async c => {
-      await rows(c, 'INSERT INTO projects (id, name, creator_id) VALUES (?,?,?)', [id, name, req.user.id]);
+      await rows(c, 'INSERT INTO projects SET ?', [{ id, name, creator_id: req.user.id, ...projectFields(req.body, o) }]);
       await setMembers(c, req, id, name, idList(req.body.members), o);
     });
     send(req, res, ...PROJECT);
   });
   r.patch('/projects/:id', async (req, res) => {
-    const o = await org(req), p = await one(pool, 'SELECT * FROM projects WHERE id = ?', [req.params.id]) || no();
-    if (!o.canManage || !(o.leader || p.creator_id === req.user.id)) throw new ApiError(403, 'Only the person who made the project, or leadership, can change it');
-    const name = str(req.body.name, 'Project name', 150);
+    const { o, p, runs } = await projectOf(req);
+    if (!runs) throw new ApiError(403, 'Only the project leader or leadership can change it');
+    const name = req.body.name === undefined ? p.name : str(req.body.name, 'Project name', 150);
     await tx(pool, async c => {
-      await rows(c, 'UPDATE projects SET name = ? WHERE id = ?', [name, p.id]);
-      await setMembers(c, req, p.id, name, idList(req.body.members), o);
+      await rows(c, 'UPDATE projects SET ? WHERE id = ?', [{ name, ...projectFields(req.body, o, p) }, p.id]);
+      if (Array.isArray(req.body.members)) await setMembers(c, req, p.id, name, idList(req.body.members), o);
     });
     send(req, res, ...PROJECT);
   });

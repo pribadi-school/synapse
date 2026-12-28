@@ -25,6 +25,7 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@fontsource/amiri-quran": "^5.3.1",
     "@phosphor-icons/web": "^2.1.1",
+    "jspdf": "^4.2.1",
     "quran-json": "^3.1.2",
     "quran-meta": "^7.1.0",
     "three": "^0.147.0"

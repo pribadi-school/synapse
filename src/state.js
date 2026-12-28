@@ -53,9 +53,22 @@ const SLICES = {
   async projects(ctx) {
     const o = await ctx.org(), ids = new Set((await ctx.tasks()).map(t => t.project_id).filter(Boolean));
     const members = await rows(ctx.db, 'SELECT project_id, user_id FROM project_members');
-    return (await rows(ctx.db, 'SELECT id, name, creator_id AS creator FROM projects ORDER BY created_at DESC'))
-      .map(p => ({ ...p, members: members.filter(m => m.project_id === p.id).map(m => m.user_id) }))
-      .filter(p => o.canManage || ids.has(p.id) || p.members.includes(ctx.user.id));
+    const list = (await rows(ctx.db, 'SELECT id, name, creator_id AS creator, goal, lead_id AS `lead`, start_day AS start, due_day AS due, status, DATE(created_at) AS made FROM projects ORDER BY created_at DESC'))
+      .map(p => ({ ...p, lead: p.lead || p.creator, start: p.start || p.made, due: p.due || '', members: members.filter(m => m.project_id === p.id).map(m => m.user_id) }))
+      .filter(p => o.canManage || ids.has(p.id) || p.lead === ctx.user.id || p.members.includes(ctx.user.id));
+    // The project page shows the team's shared work to leadership, the leader and members. Personal tasks never appear,
+    // and follow-ups from management-only meetings are for leadership alone.
+    const work = list.length ? await rows(ctx.db, 'SELECT t.id, t.project_id AS project, t.title, t.assignee_id AS assignee, t.creator_id AS creator, t.due, t.status, t.progress, DATE(t.created_at) AS start, m.room, d.data AS room_data FROM tasks t LEFT JOIN meet_tasks m ON m.task_id = t.id LEFT JOIN meet_docs d ON d.id = m.room WHERE t.shared = 1 AND t.project_id IN (?) ORDER BY t.due, t.id', [list.map(p => p.id)]) : [];
+    const fixed = new Map(require('./meetings').FIXED.map(r => [r.id, r]));
+    return list.map(p => {
+      const inside = o.leader || p.lead === ctx.user.id || p.members.includes(ctx.user.id);
+      const tasks = !inside ? [] : work.filter(t => t.project === p.id).map(({ room, room_data, project, ...t }) => {
+        let doc = {}; try { doc = JSON.parse(room_data || '{}'); } catch { /* unnamed */ }
+        const mgmt = !!room && (fixed.has(room) || !!doc.mgmt);
+        return { ...t, from: !room ? '' : room === p.id ? 'minutes' : doc.name || fixed.get(room)?.name || 'a meeting', mgmt };
+      }).filter(t => o.leader || !t.mgmt);
+      return { ...p, inside, tasks };
+    });
   },
   async notifs(ctx) { return (await rows(ctx.db, 'SELECT id, body AS text, task_id AS task, link, is_read, created_at AS at FROM notifs WHERE user_id = ? ORDER BY created_at DESC LIMIT 300', [ctx.user.id])).map(n => ({ ...n, at: Date.parse(n.at.replace(' ', 'T') + 'Z'), read: !!n.is_read, text: n.link === 'habits' ? open(ctx.config.key, 'notif', n.text) || 'Medication reminder' : n.text })); },
   async events(ctx) { return rows(ctx.db, 'SELECT id, title, day AS date, start_at AS start, end_at AS end, kind, google_id AS google, meet_url AS meet FROM events WHERE user_id = ? AND day >= ? ORDER BY day, start_at', [ctx.user.id, addDays(today(), -62)]); },

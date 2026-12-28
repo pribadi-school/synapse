@@ -1,0 +1,29 @@
+/* ambient light on every menu; colour and glow only, sizes stay the same */
+/* :where keeps this weak, so sticky or floating cards keep their own position */
+:where(.page .card){position:relative;isolation:isolate}
+:root[data-view] .page .card{--a:123,140,255;
+ background-image:radial-gradient(120% 90% at 0% 0%,rgba(var(--a),.30),transparent 58%),radial-gradient(80% 70% at 100% 100%,rgba(var(--a),.13),transparent 62%);
+ border-color:rgba(var(--a),.38);
+ box-shadow:0 18px 44px -14px rgba(var(--a),.55),0 2px 10px rgb(8 10 35/.14),inset 0 1px 0 rgb(255 255 255/.34)}
+:root[data-view] .page .card::before{content:"";position:absolute;left:12%;right:12%;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(var(--a),1),transparent);box-shadow:0 0 14px 2px rgba(var(--a),.75);pointer-events:none}
+:root[data-view] .page .stats>:nth-child(4n+1),:root[data-view] .page .cols-n .stack>:nth-child(3n+1),:root[data-view] .page .dash>:nth-child(3n+1){--a:123,140,255}
+:root[data-view] .page .stats>:nth-child(4n+2),:root[data-view] .page .cols-n .stack:nth-child(2)>:nth-child(3n+1),:root[data-view] .page .dash>:nth-child(3n+2){--a:255,150,110}
+:root[data-view] .page .stats>:nth-child(4n+3),:root[data-view] .page .cols-n .stack>:nth-child(3n+2),:root[data-view] .page .dash>:nth-child(3n+3){--a:64,214,166}
+:root[data-view] .page .stats>:nth-child(4n+4),:root[data-view] .page .cols-n .stack>:nth-child(3n+3){--a:208,128,255}
+:root[data-view] .page .stat .num{text-shadow:0 0 22px rgba(var(--a),.85)}
+:root[data-view] .page .bar i{box-shadow:0 0 10px 1px color-mix(in srgb,var(--primary) 75%,transparent)}
+:root[data-view] .page .btn.pri,:root[data-view] .page .me-av{box-shadow:0 8px 26px -6px rgb(123 140 255/.9)}
+:root[data-view] .page .capbtn{box-shadow:0 8px 30px -10px rgb(123 140 255/.75),inset 0 1px 0 rgb(255 255 255/.3)}
+:root[data-view] .page .mtrooms button:nth-child(1){--a:123,140,255}.mtrooms button:nth-child(2){--a:222,120,170}.mtrooms button:nth-child(3){--a:64,200,190}
+:root[data-view] .page .mtrooms button.on{box-shadow:0 10px 30px -8px rgba(var(--a),.85);border-color:rgba(var(--a),.8)}
+:root[data-view] .page .paper{box-shadow:0 0 70px -6px rgb(150 165 255/.5),0 18px 50px rgb(8 10 35/.35)}
+:root[data-view] .page .app-tile{--a:123,140,255;background-image:radial-gradient(90% 80% at 18% 12%,rgba(var(--a),.42),transparent 65%);border-color:rgba(var(--a),.45);box-shadow:0 14px 30px -14px rgba(var(--a),.8)}
+:root[data-view] .page .app-tile:nth-child(2){--a:255,150,110}.app-tile:nth-child(3){--a:64,214,166}.app-tile:nth-child(4){--a:208,128,255}.app-tile:nth-child(5){--a:255,110,150}
+:root[data-view] .page .app-tile i{filter:drop-shadow(0 0 8px rgb(var(--a)))}
+:root[data-look="light"][data-view] .page .card{background-image:radial-gradient(120% 90% at 0% 0%,rgba(var(--a),.42),transparent 60%),radial-gradient(80% 70% at 100% 100%,rgba(var(--a),.22),transparent 64%);border-color:rgba(var(--a),.55)}
+:root[data-view] .page .grid>:nth-child(4n+2),:root[data-view] .page .cols>.stack>:nth-child(4n+2),:root[data-view] .page .cols>.card:nth-child(4n+2){--a:255,150,110}
+:root[data-view] .page .grid>:nth-child(4n+3),:root[data-view] .page .cols>.stack>:nth-child(4n+3),:root[data-view] .page .cols>.card:nth-child(4n+3){--a:64,214,166}
+:root[data-view] .page .grid>:nth-child(4n+4),:root[data-view] .page .cols>.stack>:nth-child(4n+4),:root[data-view] .page .cols>.card:nth-child(4n+4){--a:208,128,255}
+:root[data-view] .page .moneyhero{box-shadow:0 18px 44px -14px rgb(123 140 255/.75),0 0 30px -8px rgb(208 128 255/.6)}
+/* Why Synapse keeps one colour per card */
+:root[data-view] .page .card.why{background-image:radial-gradient(120% 90% at 0 0,color-mix(in srgb,var(--c) 28%,transparent),transparent 62%);border-color:color-mix(in srgb,var(--c) 40%,transparent);box-shadow:0 18px 40px -18px var(--c),inset 0 1px 0 rgb(255 255 255/.3)}

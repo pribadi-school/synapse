@@ -30,34 +30,55 @@ function skyColors(p,w){
 }
 const rnd=i=>{const x=Math.sin(i*99.7)*4375.85;return x-Math.floor(x)};
 function cloudSVG(fill){return`<svg viewBox="0 0 200 80" fill="${fill}"><path d="M42 74a32 32 0 0 1 2-63 1 1 0 0 0 0 0C58-2 92-4 106 20c14-12 46-8 50 18 22-2 38 8 38 18s-10 18-28 18z"/></svg>`}
+/* lake with a soft planar reflection, emissive bloom and a colour grade for each time of day */
+const WL=372;
+const GRADE={morning:['#ffb38a','#6fd3c2'],noon:['#ffe2a8','#3b8cff'],dusk:['#ff7a59','#6a2cc4'],night:['#7b5cff','#00a7b5']};
+const SKY2={morning:['#7f9ff0','#f6c1d0','#ffe3c4'],noon:['#3d96f0','#9bd2ff','#eefaff'],dusk:['#2b2566','#b4588e','#ffb06a'],night:['#050a26','#1a1f57','#4a4f96']};
 function skyHTML(p,w,style){
- const c=skyColors(p,w),night=p==='night',clear=w==='sunny'||w==='partly';
- let h=`<div class="grad" style="background:linear-gradient(${c[0]},${c[1]} 72%)"></div>`;
- if(night&&clear)h+=Array.from({length:70},(_,i)=>`<i class="star" style="left:${rnd(i)*100}%;top:${rnd(i+90)*55}%;width:${i%5?2:3}px;height:${i%5?2:3}px;animation-delay:${-rnd(i+7)*4}s"></i>`).join('');
- if(w!=='storm'&&w!=='rain'&&w!=='cloudy'){
-  h+=night?`<svg class="moon" viewBox="0 0 100 100"><path d="M62 12a40 40 0 1 0 26 66A36 36 0 0 1 62 12z" fill="#fdf3c9"/></svg>`
-  :`<div class="sun ${p}"><i class="rays"></i><i class="disc"></i></div>`;
+ const c=skyColors(p,w),night=p==='night',dark=night||p==='dusk',clear=w==='sunny'||w==='partly',wet=w==='rain'||w==='storm';
+ const k=clear?0:w==='cloudy'?.45:w==='rain'?.6:.75,s=SKY2[p].map(x=>mix(x,dark?'#2a3048':'#aab4c6',k));
+ let h=`<div class="grad" style="background:linear-gradient(${s[0]},${s[1]} 40%,${s[2]} 68%)"></div>`;
+ if(night&&clear)h+=Array.from({length:90},(_,i)=>`<i class="star ${i%11?'':'big'}" style="left:${rnd(i)*100}%;top:${rnd(i+90)*52}%;width:${i%5?2:3}px;height:${i%5?2:3}px;animation-delay:${-rnd(i+7)*4}s"></i>`).join('');
+ const orb=clear&&(night?{x:62,y:126,c:'253 240 200'}:{x:p==='dusk'?66:62,y:p==='dusk'?235:p==='morning'?172:128,c:p==='dusk'?'255 150 90':p==='morning'?'255 205 150':'255 226 130'});
+ if(orb){
+  h+=`<div class="bloom" style="left:${orb.x}%;top:${orb.y}px;--c:${orb.c}"></div>`;
+  h+=night?`<svg class="moon2" style="left:${orb.x}%;top:${orb.y}px" viewBox="0 0 100 100"><path d="M62 12a40 40 0 1 0 26 66A36 36 0 0 1 62 12z" fill="#fff8d8"/></svg>`
+  :`<div class="sun2" style="left:${orb.x}%;top:${orb.y}px;--c:${orb.c}"></div>`;
  }
  const n={sunny:2,partly:5,cloudy:9,rain:10,storm:11}[w];
- const fill=w==='storm'?(night?'#2b3048':'#6d7890'):w==='rain'?(night?'#39405c':'#9aa7bf'):night?'#3b4274':p==='dusk'?'#d9a0a8':'#ffffff';
- h+=Array.from({length:n},(_,i)=>`<div class="cloud" style="--x:${Math.round(rnd(i+21)*90)};top:${2+rnd(i+3)*30}%;width:${150+rnd(i+11)*190}px;opacity:${(clear?.6:(w==='rain'||w==='storm')&&p!=='night'&&p!=='dusk'?.4:.75)+rnd(i)*.25};animation-duration:${90+rnd(i+5)*110}s;animation-delay:${-(i/n)*180-rnd(i)*20}s">${cloudSVG(fill)}</div>`).join('');
+ const fill=w==='storm'?(night?'#2b3048':'#6d7890'):w==='rain'?(night?'#39405c':'#9aa7bf'):night?'#3b4274':p==='dusk'?'#f0a3a0':'#ffffff';
+ h+=Array.from({length:n},(_,i)=>`<div class="cloud" style="--x:${Math.round(rnd(i+21)*90)};top:${2+rnd(i+3)*26}%;width:${150+rnd(i+11)*190}px;opacity:${(clear?.55:.6)+rnd(i)*.25};animation-duration:${90+rnd(i+5)*110}s;animation-delay:${-(i/n)*180-rnd(i)*20}s">${cloudSVG(fill)}</div>`).join('');
  if(!night&&clear)h+=`<div class="flock">${[[0,0],[34,14],[-30,20],[62,34]].map(([x,y],i)=>`<svg style="left:${x}px;top:${y}px" width="24" height="12" viewBox="0 0 24 12"><path class="wing" style="animation-delay:${-i*.17}s" d="M1 7q6-8 11 0q5-8 11 0" fill="none" stroke="#3f3d63" stroke-width="2" stroke-linecap="round"/></svg>`).join('')}</div>`;
- let back='';
- if(style==='city'){let x=0,i=0;while(x<1000){const bw=34+(i*17)%40,bh=90+(i*67)%190;back+=`<rect x="${x}" y="${420-bh}" width="${bw-4}" height="${bh+200}" rx="4" fill="${c[2]}"/>`;if(night||p==='dusk')for(let y=436-bh;y<390;y+=26)back+=`<rect x="${x+8}" y="${y}" width="6" height="10" fill="#ffdc8a" opacity=".75"/>`;x+=bw;i++}}
- else back=`<path fill="${mix(c[2],c[1],.45)}" d="M0 330L120 240Q150 222 180 242L300 318L470 150Q500 124 530 150L600 214L648 188Q670 176 692 192L860 330L1000 276V600H0Z"/><path fill="${c[2]}" d="M0 400L170 266Q196 250 224 268L380 372L560 278Q590 262 622 280L760 362L900 300Q920 292 942 306L1000 340V600H0Z"/>`;
- h+=`<svg class="land" viewBox="0 0 1000 600" preserveAspectRatio="none">${back}<path fill="${c[3]}" d="M0 390Q190 310 420 388T790 370T1000 350V600H0Z"/>${p==='morning'?'<g class="mist" fill="#fff" opacity=".42"><ellipse cx="260" cy="385" rx="330" ry="22"/><ellipse cx="780" cy="425" rx="340" ry="26"/></g>':''}<path fill="${c[4]}" d="M0 486Q250 420 540 480T1000 452V600H0Z"/></svg>`;
- const tree=(left,bottom,size,d)=>`<svg class="tree-s" style="left:${left}%;bottom:${bottom}vh;width:${size}px" viewBox="0 0 100 120"><g class="leaf" style="animation-delay:${d}s"><rect x="45" y="68" width="10" height="52" rx="4" fill="#4d3a30"/><g fill="${mix(c[4],'#000000',.12)}"><circle cx="50" cy="42" r="36"/><circle cx="24" cy="66" r="22"/><circle cx="76" cy="64" r="23"/></g>${style==='garden'?'<g fill="#ffd45c"><circle cx="36" cy="44" r="5"/><circle cx="64" cy="30" r="5"/><circle cx="70" cy="62" r="5"/></g>':''}</g></svg>`;
- h+=tree(88,9,150,0)+tree(94,6,100,-2)+tree(17,7,90,-1)+tree(62,4,70,-3);
- if(style==='garden')h+=tree(41,5,120,-1.5)+tree(75,12,80,-2.5);
- if(night&&clear)h+=Array.from({length:14},(_,i)=>`<i class="fly" style="left:${rnd(i+40)*100}%;bottom:${rnd(i+60)*24}%;animation-delay:${-rnd(i)*9}s"></i>`).join('');
- const wet=w==='rain'||w==='storm';
- if(wet){
-  /* darker ground, mist in the valleys and puddles with spreading rings */
-  h+=`<svg class="land wet" viewBox="0 0 1000 600" preserveAspectRatio="none"><path fill="#0d1b3a" opacity="${w==='storm'?.28:.16}" d="M0 390Q190 310 420 388T790 370T1000 350V600H0Z"/><g class="mist" fill="#e8eefb" opacity="${night?.14:.34}"><ellipse cx="300" cy="372" rx="380" ry="24"/><ellipse cx="820" cy="348" rx="300" ry="20"/></g>${[[150,548,74],[430,566,96],[700,540,62],[900,572,70]].map(([x,y,r],i)=>`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r/9}" fill="${c[1]}" opacity=".55"/>${[0,1].map(k=>`<ellipse class="ripple" style="animation-delay:${-(i*.37+k*.8)}s" cx="${x+(k?r*.35:-r*.3)}" cy="${y}" rx="${r*.3}" ry="${r/28}" fill="none" stroke="#fff" stroke-width="1.5"/>`).join('')}`).join('')}</svg>`;
- }
- if(w==='cloudy')h+=`<svg class="land" viewBox="0 0 1000 600" preserveAspectRatio="none"><g class="shade" fill="#1b2747" opacity=".12"><ellipse cx="240" cy="470" rx="260" ry="60"/><ellipse cx="760" cy="420" rx="240" ry="44"/></g></svg>`;
- if(!night&&w==='sunny')h+='<div class="warm"></div>';
- return h;
+ const far=mix(c[2],s[2],.45),ridge1='M0 330L120 240Q150 222 180 242L300 318L470 150Q500 124 530 150L600 214L648 188Q670 176 692 192L860 330L1000 276',ridge2='M0 380L170 250Q196 232 224 252L380 366L560 262Q590 246 622 264L760 352L900 288Q920 280 942 294L1000 330',hill=`M0 ${WL-22}Q190 ${WL-62} 420 ${WL-16}T790 ${WL-26}T1000 ${WL-44}`;
+ const rim=night?'#9fb4ff':p==='dusk'?'#ffb27a':'#fff1cf';
+ const edge=d=>`<path class="rim" d="${d}" stroke="${rim}" stroke-width="9" opacity=".16"/><path class="rim" d="${d}" stroke="${rim}" stroke-width="1.6" opacity="${dark?.85:.7}"/>`;
+ const lamps=(night||p==='dusk')?Array.from({length:26},(_,i)=>{const x=(i<13?90+rnd(i+200)*260:600+rnd(i+200)*300),y=WL-9-rnd(i+300)*17;return`<g class="lamp"><ellipse cx="${x}" cy="${y}" rx="9" ry="7" fill="url(#lg)"/><rect x="${x-1.6}" y="${y-2}" width="3.2" height="4" fill="#ffe7a6"/></g>`}).join(''):'';
+ let back;
+ if(style==='city'){let x=0,i=0;back='';while(x<1000){const bw=34+(i*17)%40,bh=60+(i*67)%170;back+=`<rect x="${x}" y="${WL-bh}" width="${bw-4}" height="${bh}" rx="4" fill="${c[2]}"/>`;if(dark)for(let y=WL+14-bh;y<WL-14;y+=26)back+=`<rect x="${x+8}" y="${y}" width="6" height="10" fill="#ffdc8a"/>`;x+=bw;i++}}
+ else back=`<path fill="${far}" d="${ridge1}V${WL}H0Z"/>${edge(ridge1)}<path fill="${c[2]}" d="${ridge2}V${WL}H0Z"/>${edge(ridge2)}`;
+ const scene=`${back}<path fill="${c[3]}" d="${hill}V${WL}H0Z"/>${lamps}`;
+ const water=[mix(s[2],c[3],.35),mix(s[1],c[4],.5),mix(s[0],'#000000',dark?.35:.1)];
+ h+=`<svg class="land" viewBox="0 0 1000 600" preserveAspectRatio="none">
+  <defs><radialGradient id="lg"><stop offset="0" stop-color="#ffd36b" stop-opacity=".95"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
+  <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${water[0]}"/><stop offset=".4" stop-color="${water[1]}"/><stop offset="1" stop-color="${water[2]}"/></linearGradient>
+  <linearGradient id="fade" x1="0" y1="${WL}" x2="0" y2="600" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="${wet?.45:.85}"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient>
+  <mask id="rm" maskUnits="userSpaceOnUse" x="0" y="${WL}" width="1000" height="${600-WL}"><rect y="${WL}" width="1000" height="${600-WL}" fill="url(#fade)"/></mask>
+  <clipPath id="lake"><rect y="${WL}" width="1000" height="${600-WL}"/></clipPath></defs>
+  ${scene}
+  <g clip-path="url(#lake)"><rect y="${WL}" width="1000" height="${600-WL}" fill="url(#wg)"/>
+   <g class="refl" mask="url(#rm)"><g transform="matrix(1 0 0 -1 0 ${2*WL})">${scene}</g></g>
+   <g class="ripples" stroke="${night?'#aebfff':'#ffffff'}" stroke-linecap="round">${Array.from({length:46},(_,i)=>{const y=WL+5+Math.pow(rnd(i+500),1.3)*(590-WL),x=rnd(i+600)*1000,len=18+rnd(i+700)*70*(y-WL)/100;return`<path class="rp" style="animation-delay:${-rnd(i)*7}s;animation-duration:${5+rnd(i+1)*5}s" d="M${x} ${y}h${len}" stroke-width="${.8+(y-WL)/190}" opacity="${.16+rnd(i+800)*.26}"/>`}).join('')}</g>
+   <path d="M0 ${WL}H1000" stroke="${rim}" stroke-width="1.5" opacity=".3"/></g>
+  <path fill="${mix(c[4],'#000000',.25)}" d="M0 500Q90 478 190 522T330 600H0Z"/><path fill="${mix(c[4],'#000000',.25)}" d="M1000 468Q900 480 822 530T690 600H1000Z"/>
+  ${p==='morning'||wet?`<g class="mist" fill="#fff" opacity="${night?.1:.3}"><ellipse cx="280" cy="${WL}" rx="340" ry="14"/><ellipse cx="780" cy="${WL+22}" rx="330" ry="16"/></g>`:''}
+  ${wet?`<g>${[[360,450,26],[520,500,40],[640,430,22],[470,560,52],[760,410,18],[300,420,20]].map(([x,y,r],i)=>`<ellipse class="ripple" style="animation-delay:${i*.27}s" cx="${x}" cy="${y}" rx="${r}" ry="${r/5}" fill="none" stroke="#dbe6ff" stroke-width="1.4"/>`).join('')}</g>`:''}
+ </svg>`;
+ if(orb)h+=`<div class="glint" style="left:${orb.x}%;--c:${orb.c}"></div>`;
+ const tree=(left,bottom,size,d)=>`<svg class="tree-s" style="left:${left}%;bottom:${bottom}vh;width:${size}px" viewBox="0 0 100 120"><g class="leaf" style="animation-delay:${d}s"><rect x="45" y="68" width="10" height="52" rx="4" fill="#2c2230"/><g fill="${mix(c[4],'#000000',.35)}"><circle cx="50" cy="42" r="36"/><circle cx="24" cy="66" r="22"/><circle cx="76" cy="64" r="23"/></g>${style==='garden'?'<g fill="#ffd45c"><circle cx="36" cy="44" r="5"/><circle cx="64" cy="30" r="5"/><circle cx="70" cy="62" r="5"/></g>':''}</g></svg>`;
+ h+=tree(89,9,150,0)+tree(94,5,100,-2)+tree(3,6,96,-1);
+ if(style==='garden')h+=tree(10,3,120,-1.5)+tree(78,4,80,-2.5);
+ if(night&&clear)h+=Array.from({length:18},(_,i)=>`<i class="fly" style="left:${rnd(i+40)*100}%;bottom:${rnd(i+60)*24}%;animation-delay:${-rnd(i)*9}s"></i>`).join('');
+ return h+`<div class="grade" style="--hi:${GRADE[p][0]};--lo:${GRADE[p][1]}"></div><div class="vignette"></div>`;
 }
 let skyKey='';
 function updateSky(){

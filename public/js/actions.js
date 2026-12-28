@@ -43,6 +43,7 @@ const adminDo=async(m,p,b)=>{const j=await api(m,'/admin'+p,b);S.admin=j.admin;r
 /* data that is only fetched when a screen needs it */
 const LOAD={
  feedback:()=>api('GET','/feedback'),
+ meet:()=>api('GET','/meet'),
  emails:()=>api('GET','/google/mail'),files:()=>api('GET','/google/drive?q='+encodeURIComponent(UI.drive)),gtasks:()=>api('GET','/google/tasks'),admin:()=>api('GET','/admin'),whitelist:()=>api('GET','/whitelist'),scenes:()=>api('GET','/scenes'),ca:()=>api('GET','/ca'),rooms:()=>api('GET','/rooms'),people:()=>api('GET','/people'),library:()=>api('GET','/library').then(j=>({library:j.books})),
  gevents:()=>api('GET','/google/events?around='+UI.month+'-15').then(j=>{const seen=new Map((S.gevents||[]).map(e=>[e.id,e]));const a=addDays(UI.month+'-15',-40),b=addDays(UI.month+'-15',45);for(const[k,e]of seen)if(e.date>=a&&e.date<=b)seen.delete(k);j.gevents.forEach(e=>seen.set(e.id,e));return{gevents:[...seen.values()]}})};
 const loading={};
@@ -62,11 +63,12 @@ function need(){
  if(v==='focus'&&canWhitelist())want('scenes');
  if(v==='ca'&&canCa())want('ca');
  if(v==='feedback')want('feedback');
+ if(['overview','planner','calendar','meetings','projects','m_projects'].includes(v))want('meet');
  if(v==='reading'){want('library');if(!UI.room)want('rooms')}
 }
 
 const A={
- ...schoolActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...sceneActions,...caActions,...roomActions,...peopleActions,...saving(quranActions,Tahfiz),...saving(brainActions,Brain),...saving(boardActions,Brain),
+ ...schoolActions,...meetingActions,...projectActions,...readerActions,...moneyActions,...extraActions,...whitelistActions,...sceneActions,...caActions,...roomActions,...peopleActions,...saving(quranActions,Tahfiz),...saving(brainActions,Brain),...saving(boardActions,Brain),
  account(){UI.account=!UI.account},
  bell(){UI.bell=!UI.bell},
  async rate(n){Object.assign(S,await api('PUT','/feedback/rating',{stars:+n}));toast('Thank you for rating! ⭐')},
@@ -110,7 +112,7 @@ const A={
  tfull(id){const t=S.targets.find(x=>x.id===id),v=(prog()[id]||0)>=t.target?0:t.target;prog()[id]=v;render();return sync('POST',`/targets/${id}/progress`,{value:v})},
  async ackt(){if(S.progress.acked)return;await sync('POST','/targets/ack',{});toast('School targets acknowledged')},
  deltarget(id){confirmBox('Remove this target?','It disappears from everyone’s weekly list, with its history.','Remove target',()=>sync('DELETE','/targets/'+id))},
- newtarget(){UI.modal={type:'target'}},newproject(){UI.modal={type:'project'};wantPeople()},project(id){UI.modal={type:'project-view',id}},projecttask(id){UI.modal={type:'task',delegate:true,project:id,chosen:S.projects.find(p=>p.id===id)?.members.filter(u=>u!==S.me.id)};wantPeople()},
+ newtarget(){UI.modal={type:'target'}},
  book(id){UI.book=id},newbook(){UI.modal={type:'book'}},
  readmore(id,el){return setPage(id,S.books.find(b=>b.id===id).page+ +el.dataset.n)},
  delbook(id){confirmBox('Remove this book?','Its notes and reading history are removed too.','Remove book',async()=>{await sync('DELETE','/books/'+id);UI.book=null})},
@@ -147,6 +149,7 @@ async function coverOf(file){
 
 /* forms: a returned promise keeps the form locked until the server has answered */
 const F={
+ ...meetingForms,...projectForms,
  async announce(d){const j=await api('POST','/announcements',{text:d.text,level:d.level,teachers:!!d.teachers});UI.modal=null;toast(`Sent to ${j.sent} ${j.sent===1?'person':'people'}`)},
  ...schoolForms,...feedbackForms,...moneyForms,...whitelistForms,...sceneForms,...caForms,...roomForms,...peopleForms,...saving(quranForms,Tahfiz),
  async task(d){const m=UI.modal,b={...d,hours:+d.hours,review:!!d.review,schoolwork:!!d.schoolwork,together:!!d.together},to=chosenFrom(d,'u'),mates=chosenFrom(d,'c');
@@ -216,6 +219,7 @@ async function run(fn){
 document.addEventListener('click',e=>{if(UI.account&&!e.target.closest('.account')){UI.account=false;render()}if(UI.bell&&!e.target.closest('.bellwrap')){UI.bell=false;render()}const el=e.target.closest('[data-act]');if(!el||el.disabled)return;run(()=>A[el.dataset.act]?.(el.dataset.id,el))});
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.dataset.busy)return;f.dataset.busy=1;await run(()=>F[f.dataset.form]?.(Object.fromEntries(new FormData(f)),f));delete f.dataset.busy});
 document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k)return;
+ if(k==='mtfield'){const open=MT.pick;meetInput(el);if(MT.pick!==open)render();return mtGrow()}
  if(k==='progress')task(el.dataset.id).progress=+el.value;
  if(k==='page')S.books.find(b=>b.id===el.dataset.id).page=+el.value;
  if(k==='rmfind'){const v=el.value.toLowerCase();el.parentElement.querySelectorAll('.people-pick label').forEach(l=>l.style.display=l.dataset.name.includes(v)?'':'none');return}
@@ -226,6 +230,7 @@ document.addEventListener('input',e=>{const el=e.target,k=el.dataset.input;if(!k
  else if(k==='color'){const c=[...colors()];c[el.dataset.id]=el.value;prefs().custom=c;savePrefs()}
  render()});
 document.addEventListener('change',e=>{const el=e.target,k=el.dataset.change,id=el.dataset.id,v=el.value;
+ if(['mtdone','mtproj','mtdue','mtatt'].includes(k))return run(()=>meetChange(k,el));
  if(k?.startsWith('tb:')){brainDo(k.slice(3),el);return render()}
  if(k?.startsWith('tq:')){quranDo(k.slice(3),el);return render()}
  if(k==='rmpriv'){UI.modal.priv=el.checked;render();return}

@@ -13,13 +13,7 @@ body{background:#1d2250}
 .tree-s{position:absolute}
 .star{border-radius:50%;background:#fff;animation:twinkle 3.5s ease-in-out infinite alternate}
 @keyframes twinkle{to{opacity:.15}}
-.sun{left:54%;top:74px;width:110px;height:110px}
-.sun.morning{top:120px}.sun.dusk{top:190px;left:50%}
-.sun i{position:absolute;inset:0;border-radius:50%}
-.sun .disc{inset:20px;background:radial-gradient(circle,#fff7cf,#ffd45c);box-shadow:0 0 60px 26px rgb(255 214 110/.55)}
-.sun .rays{inset:-60px;background:repeating-conic-gradient(rgb(255 236 170/.55) 0 7deg,transparent 7deg 24deg);mask:radial-gradient(closest-side,transparent 42%,#000 55%,transparent);animation:spin 60s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
-.moon{left:56%;top:84px;width:84px;filter:drop-shadow(0 0 26px rgb(253 243 201/.6))}
 .cloud{left:0;animation:drift linear infinite}
 .cloud svg{width:100%;display:block}
 @keyframes drift{from{transform:translateX(-360px)}to{transform:translateX(calc(100vw + 60px))}}
@@ -30,10 +24,8 @@ body{background:#1d2250}
 @keyframes flap{to{transform:scaleY(.3)}}
 .mist{animation:sway 16s ease-in-out infinite alternate}
 @keyframes sway{to{transform:translateX(70px)}}
-.shade{animation:sway 26s ease-in-out infinite alternate}
 .ripple{transform-box:fill-box;transform-origin:center;animation:ripple 1.6s ease-out infinite}
 @keyframes ripple{from{transform:scale(.15);opacity:.9}to{transform:scale(1.5);opacity:0}}
-.warm{inset:0;background:linear-gradient(transparent 45%,rgb(255 196 90/.2));pointer-events:none}
 .fly{width:5px;height:5px;border-radius:50%;background:#ffe98a;box-shadow:0 0 12px 4px rgb(255 233 138/.55);animation:firefly 9s ease-in-out infinite}
 @keyframes firefly{0%,100%{transform:translate(0,0);opacity:.15}30%{opacity:1}50%{transform:translate(34px,-46px);opacity:.3}75%{transform:translate(-22px,-20px);opacity:1}}
 .leaf{animation:breeze 5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:bottom center}
@@ -141,7 +133,6 @@ body{background:#1d2250}
  .datetime{gap:14px}.date{padding-left:14px}.date b{font-size:19px}
  .weather{margin-top:0}
  .land{height:62vh}
- .sun{width:80px;height:80px;left:auto;right:6%}.sun.dusk{left:auto}.sun .disc{inset:14px}.moon{width:60px;left:auto;right:8%;top:130px}
  .dock{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));height:76px;z-index:35;filter:drop-shadow(0 10px 18px rgb(10 12 45/.28))}
  .dock-bg{position:absolute;inset:0;overflow:hidden;border-radius:24px}
  .dock{transform-origin:50% 100%;transition:transform .55s cubic-bezier(.34,1.45,.5,1)}
@@ -177,7 +168,7 @@ body{background:#1d2250}
 [data-motion="calm"] :is(.cloud,.flock){animation-duration:300s!important}
 [data-motion="off"] .ripple{animation:none;opacity:0}
 @media(prefers-reduced-motion:reduce){.ripple{animation:none;opacity:0}}
-[data-motion="calm"] :is(.ripple,.shade,.rays,.star,.fly,.leaf,.mist){animation-duration:30s!important}
+[data-motion="calm"] :is(.ripple,.shade,.star,.fly,.leaf,.mist){animation-duration:30s!important}
 [data-motion="off"] :is(.flock,.fly,.spark,.floaty){display:none}
 [data-motion="off"] .cloud{left:calc(var(--x)*1%)}
 @media(prefers-reduced-motion:reduce){.flock,.fly,.spark,.floaty{display:none}.cloud{left:calc(var(--x)*1%)}}

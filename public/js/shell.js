@@ -1,6 +1,6 @@
 /* Navigation, theme, and patching new HTML into the page without breaking transitions. */
 /* ---------- shell ---------- */
-const NAV=[['Workspace',[['overview','Overview','house'],['apps','My Apps','squares-four'],['planner','Smart Planner','clock-countdown'],['tasks','My Tasks','check-circle'],['timetable','My Timetable','table'],['ca','CA Schedule','calendar-check'],['inbox','Inbox','tray'],['calendar','Calendar','calendar-blank'],['gmail','Gmail','envelope-simple'],['drive','Drive','folder-open'],['whitelist','URL Whitelist','shield-check'],['focus','Class Focus','chalkboard-teacher'],['projects','My Projects','folder']]],['Personal growth',[['targets','Weekly Targets','target'],['reading','Reading Room','books'],['quran','Qur’an Tahfiz','book-open-text'],['brain','Brain Break','coffee'],['habits','Habits & Wellness','heartbeat'],['breathe','Breathing','wind'],['journal','Journal & Notes','notebook'],['resources','My Resources','bookmarks'],['garden','Personal Garden','plant'],['money','Expenses','wallet'],['card','Member Card','identification-card'],['music','Calm Music','music-notes']]],['Global',[['assistant','Synapse Assistant','sparkle'],['capture','Quick Capture','lightning'],['notifications','Notifications','bell'],['settings','Settings & Appearance','gear']]]];
+const NAV=[['Workspace',[['overview','Overview','house'],['apps','My Apps','squares-four'],['planner','Smart Planner','clock-countdown'],['tasks','My Tasks','check-circle'],['timetable','My Timetable','table'],['meetings','Meeting Rooms','users-three'],['ca','CA Schedule','calendar-check'],['inbox','Inbox','tray'],['calendar','Calendar','calendar-blank'],['gmail','Gmail','envelope-simple'],['drive','Drive','folder-open'],['whitelist','URL Whitelist','shield-check'],['focus','Class Focus','chalkboard-teacher'],['projects','My Projects','folder']]],['Personal growth',[['targets','Weekly Targets','target'],['reading','Reading Room','books'],['quran','Qur’an Tahfiz','book-open-text'],['brain','Brain Break','coffee'],['habits','Habits & Wellness','heartbeat'],['breathe','Breathing','wind'],['journal','Journal & Notes','notebook'],['resources','My Resources','bookmarks'],['garden','Personal Garden','plant'],['money','Expenses','wallet'],['card','Member Card','identification-card'],['music','Calm Music','music-notes']]],['Global',[['assistant','Synapse Assistant','sparkle'],['capture','Quick Capture','lightning'],['notifications','Notifications','bell'],['settings','Settings & Appearance','gear']]]];
 const MNAV=[['Management',[['m_overview','Management Overview','squares-four'],['m_org','Organization','tree-structure'],['m_team','Team Members','users'],['m_schedules','Teacher Schedules','calendar-check'],['m_tasks','Task Management','list-checks'],['m_delegation','Delegation','paper-plane-tilt'],['m_workload','Workload Insights','chart-bar'],['m_projects','School Projects','folders'],['m_targets','Target Management','target'],['m_reports','Reports','file-text'],['m_config','Organization Configuration','sliders']]],['Global',NAV[2][1]]];
 const ANAV=[['Administration',[['a_people','People','user-gear'],['a_apps','Apps & Sign-in','key']]]];
 const navFor=()=>{const mg=UI.ws==='management';return[...(mg?MNAV.map(([g,i])=>[g,i.filter(x=>x[0]!=='m_config'||S.perms.configure)]):NAV.map(([g,i])=>[g,i.filter(x=>(!['whitelist','focus'].includes(x[0])||canWhitelist())&&(x[0]!=='ca'||canCa()))])),...(S.me.admin?[[ANAV[0][0],ANAV[0][1].filter(x=>!(mg&&x[0]==='m_config'))]]:[])]};
@@ -46,6 +46,7 @@ function shell(){
 /* ---------- DOM patching keeps transitions alive ---------- */
 function morph(a,b){
  if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||a.dataset?.key!==b.dataset?.key){a.replaceWith(b);return b}
+ if(a.nodeType===1&&a.hasAttribute('data-keep'))return a;
  if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return a}
  if(a.nodeType!==1||(b.dataset.own&&a.dataset.own===b.dataset.own))return a;
  const was=a.getAttribute('value'),wasV=a.dataset.v,wasT=a.nodeName==='TEXTAREA'?a.defaultValue:null;
@@ -54,7 +55,8 @@ function morph(a,b){
  if(a.nodeName==='TEXTAREA'){if(wasT!==b.defaultValue)a.value=a.defaultValue=b.defaultValue;return a}
  const ak=[...a.childNodes],bk=[...b.childNodes];
  bk.forEach((n,i)=>{const k=n.dataset?.key;let cur=a.childNodes[i];
-  if(k&&cur&&cur.dataset?.key!==k){const f=[...a.children].find(c=>c.dataset.key===k);if(f){a.insertBefore(f,cur);cur=f}}
+  if(k&&cur&&cur.dataset?.key!==k){const f=[...a.children].find(c=>c.dataset.key===k);if(f){a.insertBefore(f,cur);cur=f}
+   else if(cur.dataset?.key&&bk.some(x=>x.dataset?.key===cur.dataset.key)){a.insertBefore(n,cur);return}}
   if(!cur)a.appendChild(n);else morph(cur,n)});
  while(a.childNodes.length>bk.length)a.lastChild.remove();
  if(a.nodeName==='INPUT'&&was!==a.getAttribute('value'))a.value=a.getAttribute('value')??'';
@@ -63,10 +65,18 @@ function morph(a,b){
 }
 const patch=(el,html)=>{const n=el.cloneNode(false);n.innerHTML=html;morph(el,n)};
 let lastPage='';
+let rendering=false;
 function render(){
+ /* leaving a focused text box fires change during a redraw; draw again afterwards instead */
+ if(rendering){setTimeout(render);return}
+ rendering=true;try{paint()}finally{rendering=false}
+}
+function paint(){
  theme();if(!V[UI.view]||(UI.view==='m_config'?!S.perms.configure:UI.view.startsWith('m_')?!canManage():UI.view.startsWith('a_')&&!S.me.admin)){UI.view='overview';UI.ws='personal'}
  const page=UI.view,changed=page!==lastPage;
- updateSky();patch($('#root'),shell());patch($('#dock'),dock());patch($('#layer'),drawer()+modal());
+ document.documentElement.dataset.view=UI.view;
+ if(UI.view!=='meetings'&&!pjView())MT.full=false;
+ updateSky();patch($('#root'),shell());patch($('#dock'),dock());patch($('#layer'),mtFull()+drawer()+modal());mtGrow();mtShowDate();
  if(changed){if(lastPage&&location.hash.slice(1)!==(page==='overview'?'':page))history[history.state?.layer?'replaceState':'pushState'](null,'',page==='overview'?'/':'#'+page);
   if(lastPage&&!still())$('#scroll .page')?.animate([{opacity:0,transform:narrow.matches?`translateX(${UI.goingBack?-28:28}px)`:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:280,easing:EASE});lastPage=page;UI.goingBack=false;$('#scroll').scrollTop=0;document.title=(NAV.concat(MNAV,ANAV).flatMap(g=>g[1]).find(x=>x[0]===page)?.[1]||({profile:'My Profile',feedback:'Feedback & Suggestions',why:'Why Synapse?'})[page]||'Synapse')+' | Pribadi Synapse'}
  document.querySelectorAll('.picker .count').forEach(n=>countPicked(n.closest('.picker')));

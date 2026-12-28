@@ -16,4 +16,5 @@ font('Plus Jakarta Sans', 'plus-jakarta-sans', 'plus-jakarta-sans-latin-wght-nor
 font('Amiri Quran', 'amiri-quran', 'amiri-quran-arabic-400-normal', 'normal', '400', '@fontsource');
 fs.copyFileSync(mod('three/build/three.min.js'), path.join(out, 'three.min.js'));
 fs.copyFileSync(mod('chess.js/chess.js'), path.join(out, 'chess.js'));
+fs.copyFileSync(mod('jspdf/dist/jspdf.umd.min.js'), path.join(out, 'jspdf.umd.min.js'));
 fs.writeFileSync(path.join(out, 'vendor.css'), css.replace(/\n\s+/g, '').replace(/\n{2,}/g, '\n'));
