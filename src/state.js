@@ -107,7 +107,7 @@ const SLICES = {
     const list = await rows(ctx.db, 'SELECT a.id, a.name, a.descr, a.icon, a.color, a.roles, a.url, a.sso_url, c.client_id FROM apps a LEFT JOIN oauth_clients c ON c.app_id = a.id WHERE a.active = 1 ORDER BY a.sort, a.name');
     return list.filter(a => allowed(a, ctx.user)).map(a => ({ id: a.id, name: a.name, desc: a.descr, icon: a.icon, color: a.color, sso: !!(a.client_id && a.sso_url), url: a.client_id && a.sso_url ? a.sso_url : a.url }));
   },
-  // Everyone reads their own timetable. Managers also read their team's; leadership and administrators read and change all.
+  // Everyone reads their own timetable. Managers also read their team's; leadership reads and changes all.
   async timetable(ctx) {
     const o = await ctx.org(), edit = canSchedule(o);
     const people = o.users.filter(u => u.status === 'active' && (edit || u.id === ctx.user.id || (o.canManage && o.team.has(u.id))));

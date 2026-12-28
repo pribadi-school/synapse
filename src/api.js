@@ -384,7 +384,7 @@ module.exports = function api(config, pool, { sessions, google, weather, push, s
 
   require('./school').mount(r, { pool, config, org, send });
 
-  /* ---------- announcements: from leadership and administrators, to one school level or everyone ---------- */
+  /* ---------- announcements: from leadership, to one school level or everyone ---------- */
   r.post('/announcements', async (req, res) => {
     if (!(await org(req)).leader) throw new ApiError(403, 'Only management can send announcements');
     const text = str(req.body.text, 'Announcement', 300), level = pick(req.body.level, 'Level', ['all', 'sd', 'smpsma']), teachers = !!req.body.teachers;
