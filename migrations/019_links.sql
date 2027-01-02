@@ -1,0 +1,2 @@
+-- Short links that staff make themselves: /s/<slug> sends the visitor to target.
+CREATE TABLE links (id VARCHAR(32) PRIMARY KEY, user_id VARCHAR(32) NOT NULL, slug VARCHAR(40) NOT NULL UNIQUE, target VARCHAR(2000) NOT NULL, title VARCHAR(120) NOT NULL DEFAULT '', enabled TINYINT(1) NOT NULL DEFAULT 1, hits INT UNSIGNED NOT NULL DEFAULT 0, last_hit_at DATETIME NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY (user_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -363,3 +363,11 @@ div.f>.small{display:block;font-weight:400}
  .fc-grade{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;gap:10px;padding:10px}
  .fc-grade>.btn{align-self:center;width:100%;padding-inline:0}.fc-chips{gap:7px}.fc-chips>label{min-height:50px;gap:6px}
  .fc-pick{grid-template-columns:1fr}.fc-foot>.btn{width:100%}}
+
+/* short links */
+.linkitem{padding:12px 0;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.card>.row+.linkitem{border-top:0;padding-top:0}
+.linkitem p{margin:3px 0}
+.linkitem .short{font-weight:700;overflow-wrap:anywhere}
+.linkitem .long{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.linkitem .row.wrap:last-child{margin-top:6px}

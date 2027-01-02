@@ -410,6 +410,7 @@ module.exports = function api(config, pool, { sessions, google, weather, push, s
   require('./whitelist').mount(r, { pool, config, audit: (...a) => audit(...a) });
   require('./ca').mount(r, { pool, config, audit: (...a) => audit(...a) });
   scenes.mount(r, { audit: (...a) => audit(...a) });
+  require('./links').mount(r, { pool, config, audit: (...a) => audit(...a) });
   const audit = (req, action, detail) => db('INSERT INTO audit (user_id, action, detail) VALUES (?,?,?)', [req.user.id, action, String(detail).slice(0, 300)]);
   r.post('/units', configure, async (req, res) => { const parent = req.org.units.find(u => u.id === req.body.parent) || no(), name = str(req.body.name, 'Name', 120); await db('INSERT INTO units (id, name, parent_id, sort) VALUES (?,?,?,100)', [newId(), name, parent.id]); await audit(req, 'unit.create', name); send(req, res, ...ORG); });
   r.patch('/units/:id', configure, async (req, res) => {

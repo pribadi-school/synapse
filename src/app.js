@@ -82,6 +82,7 @@ function createApp(config, pool) {
     await sessions.end(req, res); res.json({});
   });
 
+  require('./links').open(app, pool);
   require('./sso').mount(app, config, pool, sessions);
   const push = app.locals.push = require('./push').createPush(config, pool);
   const scenes = app.locals.scenes = require('./scenes').createScenes(config, pool);
