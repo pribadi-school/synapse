@@ -60,15 +60,28 @@ function open(app, pool) {
    it uses for "Sign in with Synapse", and no other app's secret opens this. */
 const CMS_CALLBACK = '/admin1995/synapse/callback';
 function feed(app, config, pool) {
-  app.get('/feeds/short-links', limit(60, 6e4), async (req, res) => {
+  const cmsOnly = async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     let id, secret;
     const basic = /^Basic (.+)$/i.exec(req.headers.authorization || '');
     if (basic) [id, secret] = Buffer.from(basic[1], 'base64').toString('utf8').split(/:(.*)/s);
     const c = id && await one(pool, 'SELECT c.secret_hash, c.redirect_uri, a.active FROM oauth_clients c JOIN apps a ON a.id = c.app_id WHERE c.client_id = ?', [id]);
     if (!c || !c.active || !equal(sha256(secret || ''), c.secret_hash) || new URL(c.redirect_uri).pathname !== CMS_CALLBACK) return res.status(401).json({ error: 'invalid_client' });
+    next();
+  };
+  const busy = limit(240, 6e4);
+  app.get('/feeds/short-links', busy, cmsOnly, async (req, res) => {
     const all = await rows(pool, 'SELECT l.id, l.slug, l.target, l.title, l.enabled, u.name AS owner FROM links l JOIN users u ON u.id = l.user_id ORDER BY l.created_at, l.id');
     res.json({ data: all.map(l => ({ ...l, enabled: !!l.enabled })) });
+  });
+  // Deleting the copy in the CMS turns the link off here. It is not removed, so it can be turned on again.
+  app.post('/feeds/short-links/:id/off', busy, cmsOnly, async (req, res) => {
+    const l = await one(pool, 'SELECT id, slug, enabled FROM links WHERE id = ?', [String(req.params.id)]);
+    if (l?.enabled) {
+      await rows(pool, 'UPDATE links SET enabled = 0 WHERE id = ?', [l.id]);
+      await rows(pool, 'INSERT INTO audit (user_id, action, detail) VALUES (NULL, ?, ?)', ['link.off', `${l.slug} (deleted in the school CMS)`]);
+    }
+    res.json({});
   });
 }
 

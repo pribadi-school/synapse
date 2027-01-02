@@ -78,4 +78,11 @@ test('only the school CMS can read the whole list', async () => {
   assert.equal(mine.target, 'https://example.com/feed');
   assert.ok(mine.owner);
   assert.equal(mine.user_id, undefined);
+  const off = (k, id) => fetch(`${app.base}/feeds/short-links/${id}/off`, { method: 'POST', headers: { authorization: 'Basic ' + Buffer.from(`${k.client_id}:${k.client_secret}`).toString('base64') } });
+  assert.equal((await off(other, mine.id)).status, 401);
+  assert.equal((await app.client()('GET', '/s/in-the-feed')).status, 302);
+  assert.equal((await off(cms, mine.id)).status, 200);
+  assert.equal((await off(cms, 'no-such-link')).status, 200);
+  assert.equal((await app.client()('GET', '/s/in-the-feed')).status, 404);
+  assert.equal((await teacher('GET', '/api/links')).body.links.list.find(l => l.slug === 'in-the-feed').enabled, false);
 });
