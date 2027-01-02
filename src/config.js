@@ -31,6 +31,8 @@ function loadConfig(env = process.env) {
     key: Buffer.from(env.APP_KEY, 'hex'),
     db: { host: env.DB_HOST || 'localhost', port: +env.DB_PORT || 3306, user: env.DB_USER, password: env.DB_PASSWORD || '', database: env.DB_NAME, ...(env.DB_SOCKET ? { socketPath: env.DB_SOCKET } : {}) },
     domain: (env.SCHOOL_DOMAIN || 'pribadidepok.sch.id').toLowerCase(),
+    // Short links are shown and shared on the school's own address; the school website passes them on (src/links.js).
+    shortBase: env.SHORT_LINK_BASE ?? (env.NODE_ENV === 'production' ? `https://${(env.SCHOOL_DOMAIN || 'pribadidepok.sch.id').toLowerCase()}/` : ''),
     // Students share the school domain; their addresses end in .smp24, .sma25 and so on.
     studentPattern: new RegExp(env.STUDENT_PATTERN || '\\.(sd|smp|sma)\\d{2}$', 'i'),
     adminEmails: (env.ADMIN_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean),

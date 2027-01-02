@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { start } = require('./helper');
+const http = require('node:http');
 
 let app;
 test.before(async () => { app = await start('links'); });
@@ -41,4 +42,20 @@ test('staff make their own short links, anyone can open them, and only the owner
   assert.equal((await visitor('GET', '/s/math-quiz')).location, 'https://example.com/new');
   assert.equal((await teacher('DELETE', '/api/links/' + id)).status, 200);
   assert.equal((await visitor('GET', '/s/math-quiz')).status, 404);
+});
+
+test('on the school address a link takes no name the website uses, and cannot loop', async () => {
+  const site = http.createServer((q, s) => { s.writeHead(q.url === '/admission' ? 200 : 404); s.end(); });
+  await new Promise(r => site.listen(0, '127.0.0.1', r));
+  app.config.shortBase = `http://127.0.0.1:${site.address().port}/`;
+  try {
+    const teacher = await app.as('teacher'), make = body => teacher('POST', '/api/links', body);
+    assert.equal((await make({ target: 'https://example.com', slug: 'admission' })).status, 409);
+    const ok = await make({ target: 'https://example.com', slug: 'open-day' });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.links.base, app.config.shortBase);
+    assert.equal((await make({ target: app.config.shortBase + 'open-day', slug: 'again' })).status, 400);
+    assert.equal((await make({ target: app.config.shortBase + 'loop-me', slug: 'loop-me' })).status, 400);
+    assert.equal((await make({ target: app.config.shortBase + 'admission/info', slug: 'info' })).status, 200);
+  } finally { app.config.shortBase = ''; site.close(); }
 });

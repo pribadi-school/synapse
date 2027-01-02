@@ -24,6 +24,25 @@ function name(v) {
   return s;
 }
 
+const shortBase = config => config.shortBase || new URL('/s/', config.baseUrl).href;
+
+/* On the school's address a page of the website always wins, so a name the website already answers to is refused. */
+async function usedBySite(config, slug) {
+  if (!config.shortBase) return false;
+  try {
+    const r = await fetch(config.shortBase + slug, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(6000) });
+    return r.status !== 404;
+  } catch (e) { console.error('Could not check the website for a short name:', e.message); return false; }
+}
+
+/* a link that leads to another short link can go round in circles */
+async function noLoop(pool, config, to, own) {
+  const u = new URL(to), base = new URL(shortBase(config)), m = /^\/([a-z0-9_-]{2,40})\/?$/i.exec(u.pathname);
+  if (u.host !== base.host || base.pathname !== '/' || !m) return;
+  const slug = m[1].toLowerCase();
+  if (slug === own || await one(pool, 'SELECT id FROM links WHERE slug = ?', [slug])) throw new ApiError(400, 'A short link cannot point to another short link');
+}
+
 /* the public address: no sign-in, and never cached, so a changed link takes effect at once */
 function open(app, pool) {
   app.get('/s/:slug', limit(600, 6e4), async (req, res) => {
@@ -41,7 +60,7 @@ function mount(r, { pool, config, audit }) {
   const list = async req => {
     const admin = !!req.user.is_admin;
     const all = await db(`SELECT l.id, l.user_id, l.slug, l.target, l.title, l.enabled, l.hits, u.name AS owner FROM links l JOIN users u ON u.id = l.user_id ${admin ? '' : 'WHERE l.user_id = ?'} ORDER BY l.created_at DESC, l.slug LIMIT 1000`, admin ? [] : [req.user.id]);
-    return { links: { base: new URL('/s/', config.baseUrl).href, list: all.map(({ user_id, ...l }) => ({ ...l, enabled: !!l.enabled, mine: user_id === req.user.id })) } };
+    return { links: { base: shortBase(config), list: all.map(({ user_id, ...l }) => ({ ...l, enabled: !!l.enabled, mine: user_id === req.user.id })) } };
   };
   const find = async req => {
     const l = await one(pool, 'SELECT id, user_id, slug, target, title, enabled FROM links WHERE id = ?', [req.params.id]);
@@ -55,6 +74,8 @@ function mount(r, { pool, config, audit }) {
     const to = target(req.body.target, config), wanted = name(req.body.slug), title = str(req.body.title, 'Description', 120, false);
     const have = await one(pool, 'SELECT COUNT(*) AS n FROM links WHERE user_id = ?', [req.user.id]);
     if (Number(have.n) >= MAX_PER_PERSON) throw new ApiError(409, `You have ${MAX_PER_PERSON} links. Delete one you no longer use first.`);
+    await noLoop(pool, config, to, wanted);
+    if (wanted && await usedBySite(config, wanted)) throw new ApiError(409, 'That short name is already in use. Try another.');
     let slug, done = false;
     for (let i = 0; !done && i < (wanted ? 1 : 5); i++) {
       slug = wanted || random();
@@ -67,7 +88,7 @@ function mount(r, { pool, config, audit }) {
   // The short name stays as it is: it may already be printed or shared.
   r.patch('/links/:id', async (req, res) => {
     const l = await find(req), b = req.body, set = {};
-    if ('target' in b) set.target = target(b.target, config);
+    if ('target' in b) { set.target = target(b.target, config); await noLoop(pool, config, set.target, l.slug); }
     if ('title' in b) set.title = str(b.title, 'Description', 120, false);
     if ('enabled' in b) set.enabled = b.enabled ? 1 : 0;
     if (Object.keys(set).length) await db('UPDATE links SET ? WHERE id = ?', [set, l.id]);
