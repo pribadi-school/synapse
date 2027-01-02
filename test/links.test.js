@@ -59,3 +59,23 @@ test('on the school address a link takes no name the website uses, and cannot lo
     assert.equal((await make({ target: app.config.shortBase + 'admission/info', slug: 'info' })).status, 200);
   } finally { app.config.shortBase = ''; site.close(); }
 });
+
+test('only the school CMS can read the whole list', async () => {
+  const admin = await app.as('div'), teacher = await app.as('teacher');
+  await teacher('POST', '/api/links', { target: 'https://example.com/feed', slug: 'in-the-feed' });
+  const secretFor = async (id, redirect_uri) => {
+    const made = await admin('POST', `/api/admin/apps/${id}/key`, { redirect_uri });
+    assert.equal(made.status, 200);
+    return made.body.key;
+  };
+  const read = k => fetch(app.base + '/feeds/short-links', { headers: k ? { authorization: 'Basic ' + Buffer.from(`${k.client_id}:${k.client_secret}`).toString('base64') } : {} });
+  const cms = await secretFor('ease', 'https://school.example.test/admin1995/synapse/callback');
+  const other = await secretFor('nexus', 'https://other.example.test/callback');
+  assert.equal((await read()).status, 401);
+  assert.equal((await read(other)).status, 401);
+  assert.equal((await read({ client_id: cms.client_id, client_secret: 'wrong' })).status, 401);
+  const list = (await (await read(cms)).json()).data, mine = list.find(l => l.slug === 'in-the-feed');
+  assert.equal(mine.target, 'https://example.com/feed');
+  assert.ok(mine.owner);
+  assert.equal(mine.user_id, undefined);
+});

@@ -4,6 +4,7 @@
 const crypto = require('node:crypto');
 const { rows, one, newId } = require('./db');
 const { ApiError, str, url } = require('./check');
+const { sha256, equal } = require('./crypto');
 const limit = require('./limit');
 
 const MAX_PER_PERSON = 200, LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -55,6 +56,22 @@ function open(app, pool) {
   });
 }
 
+/* The school CMS keeps a copy of every link in its Redirection list. It signs in with the same client id and secret
+   it uses for "Sign in with Synapse", and no other app's secret opens this. */
+const CMS_CALLBACK = '/admin1995/synapse/callback';
+function feed(app, config, pool) {
+  app.get('/feeds/short-links', limit(60, 6e4), async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    let id, secret;
+    const basic = /^Basic (.+)$/i.exec(req.headers.authorization || '');
+    if (basic) [id, secret] = Buffer.from(basic[1], 'base64').toString('utf8').split(/:(.*)/s);
+    const c = id && await one(pool, 'SELECT c.secret_hash, c.redirect_uri, a.active FROM oauth_clients c JOIN apps a ON a.id = c.app_id WHERE c.client_id = ?', [id]);
+    if (!c || !c.active || !equal(sha256(secret || ''), c.secret_hash) || new URL(c.redirect_uri).pathname !== CMS_CALLBACK) return res.status(401).json({ error: 'invalid_client' });
+    const all = await rows(pool, 'SELECT l.id, l.slug, l.target, l.title, l.enabled, u.name AS owner FROM links l JOIN users u ON u.id = l.user_id ORDER BY l.created_at, l.id');
+    res.json({ data: all.map(l => ({ ...l, enabled: !!l.enabled })) });
+  });
+}
+
 function mount(r, { pool, config, audit }) {
   const db = (sql, args) => rows(pool, sql, args);
   const list = async req => {
@@ -102,4 +119,4 @@ function mount(r, { pool, config, audit }) {
     res.json(await list(req));
   });
 }
-module.exports = { open, mount };
+module.exports = { open, feed, mount };
